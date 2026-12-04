@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cloudflare Exit Map</title>
+<title>Cloudflare Exit Map for Small Websites</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800;900&family=Overpass+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -181,12 +181,27 @@ figcaption { margin-top: 14px; color: var(--paint-dim); font-size: var(--step--1
 .sign .kit-tab { position: absolute; top: -17px; left: 16px; padding: 3px 10px 1px; border-radius: 7px 7px 0 0; }
 .kit-key { padding: 2px 8px 1px; border-radius: 5px; margin-right: 6px; }
 
-/* ---------- Version switcher ---------- */
-.topnav { background: var(--shoulder); border-bottom: 2px dashed var(--rule); }
-.topnav .wrap { display: flex; flex-wrap: wrap; gap: 8px 14px; padding-top: 10px; padding-bottom: 10px; font-family: var(--font-mono); font-size: var(--step--1); }
-.topnav a { text-decoration: none; color: var(--paint-dim); padding: 4px 10px; border-radius: 6px; }
-.topnav a:hover { color: var(--paint); }
-.topnav a[aria-current="page"] { background: var(--paint); color: var(--asphalt); }
+/* ---------- Site header: one site, two guides ---------- */
+.sitenav { background: var(--shoulder); border-bottom: 2px dashed var(--rule); }
+.sitenav-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; padding-top: 16px; padding-bottom: 12px; }
+.brand { display: grid; gap: 2px; text-decoration: none; color: var(--paint); }
+.brand b { font-family: var(--font-display); font-weight: 900; font-size: var(--step-1); letter-spacing: -0.01em; line-height: 1.1; }
+.brand span { font-family: var(--font-mono); font-size: 0.72rem; color: var(--paint-dim); text-transform: uppercase; letter-spacing: 0.08em; }
+.guides { display: flex; flex-wrap: wrap; gap: 10px; }
+.guide-tab { position: relative; display: grid; gap: 1px; min-width: 0; padding: 9px 16px 8px; border-radius: 10px; text-decoration: none; color: var(--paint); box-shadow: inset 0 0 0 2px var(--rule); }
+.guide-tab:hover { box-shadow: inset 0 0 0 2px var(--paint-dim); }
+.guide-tab .who { font-family: var(--font-display); font-weight: 800; font-size: var(--step-0); line-height: 1.2; }
+.guide-tab .scope { font-size: 0.78rem; color: var(--paint-dim); }
+.guide-tab[aria-current="page"] { background: var(--paint); color: var(--asphalt); box-shadow: none; }
+.guide-tab[aria-current="page"] .scope { color: var(--rule); }
+.guide-tab[aria-current="page"]::after {
+  content: "You are here"; position: absolute; top: -9px; right: 10px; padding: 1px 6px; border-radius: 4px;
+  background: var(--amber); color: var(--amber-ink); font-family: var(--font-mono); font-size: 0.62rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.06em;
+}
+.hero-switch { margin-top: 14px; font-size: var(--step--1); color: var(--paint-dim); }
+.hero-switch a { color: var(--paint); font-weight: 700; }
+@media (max-width: 640px) { .guides { width: 100%; } .guide-tab { flex: 1 1 0; } }
 
 /* ---------- Route ---------- */
 .route { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; position: relative; }
@@ -228,10 +243,13 @@ footer { padding: 32px 0 56px; border-top: 2px dashed var(--rule); color: var(--
 </head>
 <body>
 
-<nav class="topnav" aria-label="Versions of this guide">
-  <div class="wrap">
-    <a href="./" aria-current="page">Small sites: Free and Pro</a>
-    <a href="corporate/">Corporates: Business and Enterprise</a>
+<nav class="sitenav" aria-label="Cloudflare Exit Map: choose your guide">
+  <div class="wrap sitenav-inner">
+    <a class="brand" href="./"><b>Cloudflare Exit Map</b><span>One site, two guides</span></a>
+    <div class="guides">
+      <a class="guide-tab" href="./" aria-current="page"><span class="who">For small websites</span><span class="scope">On Cloudflare Free or Pro</span></a>
+      <a class="guide-tab" href="corporate/"><span class="who">For companies</span><span class="scope">On Business or Enterprise, incl. the move to AWS</span></a>
+    </div>
   </div>
 </nav>
 
@@ -242,6 +260,7 @@ footer { padding: 32px 0 56px; border-top: 2px dashed var(--rule); color: var(--
       <h1>Nearly a third of the web drives through <span>one toll booth.</span> Your site can take the exit.</h1>
       <p class="lede">For sites on Cloudflare's Free and Pro plans: everything those plans give you, rebuilt from open-source parts on one server you control. The traps on the way out are marked, and so are the cases where you should stay.</p>
       <p class="hero-meta">Facts read from Cloudflare's own docs, terms and postmortems, and from each project's own license file, on 2026-12-04.</p>
+      <p class="hero-switch">Running a company site on Business or Enterprise? <a href="corporate/">Go to the guide for companies</a>, with the move to Amazon CloudFront.</p>
     </div>
     <div class="big-sign" role="img" aria-label="Highway exit sign: Open Source, one server, next exit">
       <div class="tab">EXIT 17</div>
