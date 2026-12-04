@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloudflare Exit Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800;900&family=Overpass+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: the page is a highway at night. Asphalt ground, reflective white paint,
+   green exit signs for every open-source way off, amber diamonds for the traps,
+   red markers for incidents. One theme by choice: road signs are one visual world. */
+:root {
+  color-scheme: dark;
+  --asphalt: #2a2d2e;
+  --shoulder: #33373a;
+  --rule: #4b5052;
+  --paint: #f3f3ee;
+  --paint-dim: #b8bcb5;
+  --sign: #0b6b46;
+  --sign-deep: #08573a;
+  --amber: #f0b429;
+  --amber-ink: #1d1d1b;
+  --incident: #d9433f;
+  --font-display: "Overpass", "Highway Gothic", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "Overpass", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Overpass Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --step--1: 0.8125rem;
+  --step-0: 1rem;
+  --step-1: 1.25rem;
+  --step-2: 1.625rem;
+  --step-3: 2.25rem;
+  --step-4: clamp(2.5rem, 6vw, 4.25rem);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--asphalt);
+  color: var(--paint);
+  font-family: var(--font-body);
+  font-size: var(--step-0);
+  line-height: 1.5;
+}
+a { color: var(--paint); text-decoration-color: var(--paint-dim); text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--amber); }
+a:focus-visible, [tabindex]:focus-visible, summary:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; border-radius: 4px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.1; }
+h2 { font-size: var(--step-3); font-weight: 900; letter-spacing: -0.01em; }
+h3 { font-size: var(--step-1); font-weight: 800; }
+p { margin: 0; max-width: 65ch; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+section { padding: 56px 0; border-top: 2px dashed var(--rule); }
+.section-head { display: grid; gap: 10px; margin-bottom: 28px; }
+.eyebrow { font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber); }
+.lede { color: var(--paint-dim); font-size: var(--step-1); line-height: 1.45; }
+.note { color: var(--paint-dim); font-size: var(--step--1); }
+code { font-family: var(--font-mono); font-size: 0.92em; background: var(--shoulder); padding: 1px 5px; border-radius: 4px; }
+
+/* ---------- Hero ---------- */
+.hero { padding: 48px 0 0; }
+.hero-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 40px; align-items: center; }
+.hero h1 { font-size: var(--step-4); font-weight: 900; letter-spacing: -0.02em; }
+.hero h1 span { color: var(--amber); }
+.hero .lede { margin-top: 18px; }
+.hero-meta { margin-top: 18px; font-family: var(--font-mono); font-size: var(--step--1); color: var(--paint-dim); }
+.big-sign {
+  position: relative; background: var(--sign); color: var(--paint);
+  border-radius: 18px; padding: 30px 28px 26px;
+  box-shadow: inset 0 0 0 4px var(--sign), inset 0 0 0 7px var(--paint), 0 18px 40px rgba(0,0,0,.35);
+}
+.big-sign .tab {
+  position: absolute; top: -26px; right: 26px; background: var(--sign); padding: 6px 16px 4px;
+  border-radius: 10px 10px 0 0; font-family: var(--font-display); font-weight: 800; letter-spacing: 0.06em;
+  box-shadow: inset 0 0 0 3px var(--paint); font-size: var(--step--1);
+}
+.big-sign .line1 { font-family: var(--font-display); font-weight: 900; font-size: var(--step-3); line-height: 1; }
+.big-sign .line2 { font-family: var(--font-display); font-weight: 700; font-size: var(--step-2); line-height: 1.1; margin-top: 6px; }
+.big-sign .bottom { display: flex; justify-content: space-between; align-items: end; margin-top: 22px; }
+.big-sign .arrow { width: 64px; height: 64px; }
+.big-sign .dist { font-family: var(--font-display); font-weight: 800; font-size: var(--step-1); }
+.road { height: 54px; margin-top: 40px; background: var(--shoulder); position: relative; overflow: hidden; }
+.road::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 6px; transform: translateY(-50%);
+  background: repeating-linear-gradient(90deg, var(--paint) 0 46px, transparent 46px 92px);
+  animation: drive 1.6s linear infinite;
+}
+@keyframes drive { from { background-position: 0 0; } to { background-position: -92px 0; } }
+@media (prefers-reduced-motion: reduce) { .road::after { animation: none; } }
+
+/* ---------- Stat tiles ---------- */
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.stat { background: var(--shoulder); border-radius: 10px; padding: 20px; display: grid; gap: 6px; align-content: start; }
+.stat .num { font-family: var(--font-body); font-weight: 800; font-size: var(--step-3); line-height: 1; }
+.stat .what { font-size: var(--step-0); }
+.stat .src { font-family: var(--font-mono); font-size: 0.75rem; color: var(--paint-dim); }
+
+/* ---------- Incident timeline ---------- */
+figure { margin: 0; }
+.chart-box { background: var(--shoulder); border-radius: 10px; padding: 18px 18px 8px; position: relative; overflow-x: auto; }
+.chart-box svg { display: block; width: 100%; min-width: 720px; height: auto; color: var(--paint); }
+.chart-box .grid { stroke: var(--rule); }
+.chart-box .tick { fill: var(--paint-dim); font-family: var(--font-mono); font-size: 11px; }
+.chart-box .marker { cursor: default; }
+.chart-box .marker:focus { outline: none; }
+.chart-box .marker:focus-visible circle.dot { stroke: var(--amber); }
+.tooltip {
+  position: absolute; pointer-events: none; background: var(--paint); color: var(--amber-ink);
+  border-radius: 8px; padding: 10px 12px; font-size: var(--step--1); line-height: 1.35; max-width: 280px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.35); opacity: 0; transition: opacity .12s;
+}
+.tooltip.show { opacity: 1; }
+.tooltip b { display: block; font-weight: 800; }
+figcaption { margin-top: 14px; color: var(--paint-dim); font-size: var(--step--1); max-width: 80ch; }
+.incident-list { list-style: none; padding: 0; margin: 22px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 20px; }
+.incident-list li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; font-size: var(--step--1); }
+.incident-list .n { width: 24px; height: 24px; border-radius: 50%; background: var(--incident); color: #fff; font-weight: 800; display: grid; place-items: center; font-size: 12px; }
+.incident-list .d { font-family: var(--font-mono); color: var(--paint-dim); display: block; }
+.incident-list .dur { font-weight: 700; }
+.fair { margin-top: 22px; border-left: 4px solid var(--paint-dim); padding: 4px 0 4px 14px; color: var(--paint-dim); }
+
+/* ---------- Traps (amber) ---------- */
+.traps { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.trap { background: var(--amber); color: var(--amber-ink); border-radius: 10px; padding: 18px 18px 16px; display: grid; gap: 8px; align-content: start; grid-template-columns: 34px 1fr; column-gap: 12px; }
+.trap .diamond { width: 26px; height: 26px; border: 3px solid var(--amber-ink); transform: rotate(45deg); margin: 6px 0 0 4px; display: grid; place-items: center; }
+.trap .diamond span { transform: rotate(-45deg); font-weight: 900; font-size: 13px; }
+.trap h3 { font-size: var(--step-0); font-weight: 800; }
+.trap p { font-size: var(--step--1); grid-column: 2; }
+.trap .src { font-family: var(--font-mono); font-size: 0.72rem; opacity: .8; grid-column: 2; }
+.free-exits { margin-top: 22px; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.free-exit { border: 2px solid var(--sign); border-radius: 10px; padding: 12px 14px; font-size: var(--step--1); }
+.free-exit b { display: block; font-size: var(--step-0); color: var(--paint); margin-bottom: 2px; }
+.free-exit { color: var(--paint-dim); }
+
+/* ---------- Diagram ---------- */
+.diagram { background: var(--shoulder); border-radius: 10px; padding: 18px; overflow-x: auto; }
+.diagram svg { display: block; width: 100%; min-width: 760px; height: auto; color: var(--paint); }
+
+/* ---------- Exit signs ---------- */
+.key { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin-bottom: 20px; font-size: var(--step--1); color: var(--paint-dim); }
+.key .chip { margin-right: 6px; }
+.signs { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 30px 18px; padding-top: 14px; }
+.sign {
+  position: relative; background: var(--sign); border-radius: 12px; padding: 22px 18px 16px;
+  box-shadow: inset 0 0 0 3px var(--sign), inset 0 0 0 5px var(--paint);
+  display: grid; gap: 8px; align-content: start;
+}
+.sign .tab {
+  position: absolute; top: -17px; right: 16px; background: var(--sign); padding: 3px 10px 1px;
+  border-radius: 7px 7px 0 0; box-shadow: inset 0 0 0 2px var(--paint);
+  font-family: var(--font-display); font-weight: 800; font-size: 0.72rem; letter-spacing: 0.08em;
+}
+.sign .from { font-family: var(--font-mono); font-size: 0.75rem; color: #d7e6dc; letter-spacing: 0.02em; }
+.sign .pick { font-family: var(--font-display); font-weight: 900; font-size: var(--step-1); line-height: 1.1; }
+.sign .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; padding: 2px 7px 1px; border-radius: 5px; display: inline-block; }
+.chip.perm { background: var(--paint); color: var(--sign-deep); }
+.chip.copy { box-shadow: inset 0 0 0 1.5px var(--paint); color: var(--paint); }
+.key .chip.perm { background: var(--paint); color: var(--sign-deep); }
+.stars { font-family: var(--font-mono); font-size: 0.72rem; color: #d7e6dc; }
+.sign .also { font-size: var(--step--1); color: #d7e6dc; }
+.sign .why { font-size: var(--step--1); }
+.effort { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-family: var(--font-mono); font-size: 0.72rem; color: #d7e6dc; }
+.lanes { display: inline-flex; gap: 3px; }
+.lanes i { width: 16px; height: 6px; border-radius: 2px; background: rgba(243,243,238,.25); }
+.lanes i.on { background: var(--paint); }
+
+/* ---------- Plan table ---------- */
+.plan { display: grid; border-top: 2px solid var(--rule); }
+.plan-row { display: grid; grid-template-columns: 1.1fr 1fr 1.5fr; gap: 18px; padding: 14px 0; border-bottom: 1px solid var(--rule); align-items: start; }
+.plan-head { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--paint-dim); padding: 10px 0; }
+.plan-row .feat { font-weight: 700; }
+.plan-row .repl { font-family: var(--font-display); font-weight: 800; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.plan-row .why { color: var(--paint-dim); font-size: var(--step--1); }
+.chip.pro { box-shadow: inset 0 0 0 1.5px var(--amber); color: var(--amber); margin-left: 4px; }
+@media (max-width: 760px) { .plan-row { grid-template-columns: 1fr; gap: 4px; } .plan-head { display: none; } }
+.sign .kit-tab, .kit-key {
+  background: var(--paint); color: var(--sign-deep); font-family: var(--font-display); font-weight: 800;
+  font-size: 0.72rem; letter-spacing: 0.08em;
+}
+.sign .kit-tab { position: absolute; top: -17px; left: 16px; padding: 3px 10px 1px; border-radius: 7px 7px 0 0; }
+.kit-key { padding: 2px 8px 1px; border-radius: 5px; margin-right: 6px; }
+
+/* ---------- Route ---------- */
+.route { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; position: relative; }
+.route li { display: grid; grid-template-columns: 64px 1fr; gap: 18px; padding-bottom: 22px; position: relative; }
+.route li::before { content: ""; position: absolute; left: 31px; top: 46px; bottom: 0; width: 0; border-left: 3px dashed var(--rule); }
+.route li:last-child::before { display: none; }
+.route .mile { width: 64px; height: 46px; background: var(--sign); border-radius: 8px; box-shadow: inset 0 0 0 2px var(--paint); display: grid; place-items: center; font-family: var(--font-display); font-weight: 900; font-size: var(--step-1); }
+.route h3 { font-size: var(--step-1); margin-top: 8px; }
+.route p { color: var(--paint-dim); margin-top: 4px; }
+.route .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.route .tools span { font-family: var(--font-mono); font-size: 0.72rem; background: var(--shoulder); padding: 2px 8px; border-radius: 5px; }
+
+/* ---------- Road closed / detours ---------- */
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.closed, .detour { border-radius: 10px; padding: 20px; display: grid; gap: 14px; align-content: start; }
+.closed { background: var(--shoulder); box-shadow: inset 6px 0 0 var(--incident); }
+.detour { background: var(--shoulder); box-shadow: inset 6px 0 0 var(--amber); }
+.closed h3, .detour h3 { font-size: var(--step-2); }
+.closed ul, .detour ul { margin: 0; padding-left: 18px; display: grid; gap: 10px; }
+.closed li, .detour li { color: var(--paint-dim); }
+.closed li b, .detour li b { color: var(--paint); }
+
+/* ---------- Sources ---------- */
+.sources { columns: 2; column-gap: 32px; font-size: var(--step--1); color: var(--paint-dim); padding-left: 18px; margin: 0; }
+.sources li { break-inside: avoid; margin-bottom: 6px; }
+footer { padding: 32px 0 56px; border-top: 2px dashed var(--rule); color: var(--paint-dim); font-size: var(--step--1); }
+
+@media (max-width: 860px) {
+  .hero-grid, .two-col { grid-template-columns: 1fr; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .incident-list { grid-template-columns: 1fr 1fr; }
+  .sources { columns: 1; }
+}
+@media (max-width: 480px) {
+  .stats, .incident-list { grid-template-columns: 1fr; }
+  .big-sign .line1 { font-size: var(--step-2); }
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="eyebrow">Field guide for Free and Pro plans · December 2026</p>
+      <h1>Nearly a third of the web drives through <span>one toll booth.</span> Your site can take the exit.</h1>
+      <p class="lede">For sites on Cloudflare's Free and Pro plans: everything those plans give you, rebuilt from open-source parts on one server you control. The traps on the way out are marked, and so are the cases where you should stay.</p>
+      <p class="hero-meta">Facts read from Cloudflare's own docs, terms and postmortems, and from each project's own license file, on 2026-12-04.</p>
+    </div>
+    <div class="big-sign" role="img" aria-label="Highway exit sign: Open Source, one server, next exit">
+      <div class="tab">EXIT 17</div>
+      <div class="line1">Open Source</div>
+      <div class="line2">One server, your keys</div>
+      <div class="bottom">
+        <span class="dist">NEXT EXIT</span>
+        <svg class="arrow" viewBox="0 0 64 64" aria-hidden="true"><path d="M14 50 L46 18 M24 16 H48 V40" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+    </div>
+  </div>
+  <div class="road" aria-hidden="true"></div>
+</header>
+
+<main>
+
+<section aria-labelledby="size-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Traffic report</p>
+      <h2 id="size-h">How much of the road one company owns</h2>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="num">30.7%</span><span class="what">of all websites use Cloudflare</span><span class="src">W3Techs, read 2026-12-04</span></div>
+      <div class="stat"><span class="num">86.8%</span><span class="what">of sites with a known reverse proxy use Cloudflare</span><span class="src">W3Techs, read 2026-12-04</span></div>
+      <div class="stat"><span class="num">348</span><span class="what">cities in its network</span><span class="src">cloudflare.com/network</span></div>
+      <div class="stat"><span class="num">No SLA</span><span class="what">on Free or Pro. Business and up get a 100% uptime SLA.</span><span class="src">cloudflare.com/plans, read 2026-12-04</span></div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="incidents-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Incident log</p>
+      <h2 id="incidents-h">One config file, six products down</h2>
+      <p class="lede">On 18 November 2025 a Bot Management feature file doubled in size and the core proxy failed. Errors ran from 11:20 to 17:06 UTC. Every incident below is from Cloudflare's own postmortems.</p>
+    </div>
+    <figure>
+      <div class="chart-box" id="timeline-box">
+        <svg id="timeline" viewBox="0 0 1000 215" role="img" aria-label="Timeline of nine Cloudflare incidents from February 2025 to February 2026. The longest stated duration is 5 hours 46 minutes on 18 November 2025."></svg>
+        <div class="tooltip" id="tip" role="status"></div>
+      </div>
+      <figcaption>Incidents with a published Cloudflare postmortem, January 2025 to June 2026, placed by incident date. The dashed line marks the date Cloudflare declared its "Code Orange: Fail Small" resilience program complete. Hover or focus a marker for details. Not shown: a January 2026 1.1.1.1 resolver bug (we found no incident date) and the September 2025 Salesloft Drift breach (a data breach, not an outage).</figcaption>
+    </figure>
+    <ol class="incident-list" id="incident-list"></ol>
+    <p class="fair">Fair is fair: Cloudflare publishes detailed postmortems and ran a resilience program after these outages. The case for leaving is concentration. When one bad file breaks the CDN, security services, CAPTCHA, KV and login together, it breaks them for about 30% of websites at once.</p>
+  </div>
+</section>
+
+<section aria-labelledby="plan-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Your plan, line by line</p>
+      <h2 id="plan-h">What Free and Pro give you, and what replaces it</h2>
+      <p class="lede">Left: what Cloudflare's plans page and product docs list. Middle: the open-source part that does the job on your own server.</p>
+    </div>
+    <div class="plan" role="table" aria-label="Cloudflare Free and Pro features and their open-source replacements">
+      <div class="plan-row plan-head" role="row"><span role="columnheader">On Free or Pro you get</span><span role="columnheader">Replace it with</span><span role="columnheader">What to know</span></div>
+      <div class="plan-row" role="row"><span class="feat" role="cell">DNS on Cloudflare's nameservers</span><span class="repl" role="cell">deSEC <span class="chip perm">MIT stack</span></span><span class="why" role="cell">Free managed DNS that runs PowerDNS and signs your zone with DNSSEC automatically. Or run PowerDNS yourself.</span></div>
+      <div class="plan-row" role="row"><span class="feat" role="cell">Universal SSL certificate</span><span class="repl" role="cell">Caddy <span class="chip perm">Apache-2.0</span></span><span class="why" role="cell">HTTPS by default, certificates from Let's Encrypt with ZeroSSL as fallback, renewed on its own. HTTPS now ends on your server instead of at Cloudflare.</span></div>
+      <div class="plan-row" role="row"><span class="feat" role="cell">Unmetered DDoS protection</span><span class="repl" role="cell">Host network filter + CrowdSec <span class="chip perm">MIT</span></span><span class="why" role="cell">Hetzner and OVHcloud both state that network-level DDoS filtering is included at no extra cost. CrowdSec bans abusers at the application layer.</span></div>
+      <div class="plan-row" role="row"><span class="feat" role="cell">WAF with the Free Managed Ruleset</span><span class="repl" role="cell">Coraza + OWASP CRS <span class="chip perm">Apache-2.0</span></span><span class="why" role="cell">Runs inside Caddy as a module. Start in detection mode.</span></div>
+      <div class="plan-row" role="row"><span class="feat" role="cell">Bot mitigation ("simple bots" on Free, "easy-to-detect bots" on Pro) and Turnstile</span><span class="repl" role="cell">Anubis <span class="chip perm">MIT</span></span><span class="why" role="cell">Proof-of-work check in front of your site. Configure its bot policy, or it also blocks good bots such as the Internet Archive.</span></div>
+      <div class="plan-row" role="row"><span class="feat" role="cell">70 rules and 10K bulk redirects <span class="chip pro">Pro: 225 / 25K</span></span><span class="repl" role="cell">Caddyfile <span class="chip perm">Apache-2.0</span></span><span class="why" role="cell">Redirects and headers become a few lines of config.</span></div>
+      <div class="plan-row" role="row"><span class="feat" role="cell">Lossless image optimization <span class="chip pro">Pro</span></span><span class="repl" role="cell">imgproxy <span class="chip perm">Apache-2.0</span></span><span class="why" role="cell">Or optimize images when you build the site.</span></div>
+      <div class="plan-row" role="row"><span class="feat" role="cell">CDN caching</span><span class="repl" role="cell">Caddy</span><span class="why" role="cell">Measure first. If most visitors are near your server, you may not need a CDN at all.</span></div>
+      <div class="plan-row" role="row"><span class="feat" role="cell">Web Analytics</span><span class="repl" role="cell">Umami <span class="chip perm">MIT</span></span><span class="why" role="cell">Cookie-free and on your server.</span></div>
+      <div class="plan-row" role="row"><span class="feat" role="cell">Email Routing</span><span class="repl" role="cell">Stalwart <span class="chip copy">AGPL-3.0</span></span><span class="why" role="cell">Or a hosted forwarder. Running your own mail makes deliverability your job.</span></div>
+      <div class="plan-row" role="row"><span class="feat" role="cell">Tunnel</span><span class="repl" role="cell">frp <span class="chip perm">Apache-2.0</span></span><span class="why" role="cell">Its server runs on your VPS; the client dials out from the machine behind NAT.</span></div>
+      <div class="plan-row" role="row"><span class="feat" role="cell">Pages</span><span class="repl" role="cell">Caddy or Coolify <span class="chip perm">Apache-2.0</span></span><span class="why" role="cell">Serve the build folder, or get git-push deploys with Coolify.</span></div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="traps-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Toll booths</p>
+      <h2 id="traps-h">Six things that make leaving harder</h2>
+      <p class="lede">Each one comes from Cloudflare's own documentation or terms. Check all six before you pick a date.</p>
+    </div>
+    <div class="traps">
+      <div class="trap"><div class="diamond"><span>1</span></div><h3>Domains registered at Cloudflare must use Cloudflare DNS</h3><p>To change nameservers you first transfer the domain to another registrar. ICANN blocks transfers for 60 days after a new registration, a registrar change or a registrant change.</p><span class="src">Registrar FAQ</span></div>
+      <div class="trap"><div class="diamond"><span>2</span></div><h3>Free and Pro hand over the whole zone</h3><p>Keeping your own authoritative DNS (partial CNAME setup) needs Business, $200 a month billed yearly, or Enterprise.</p><span class="src">DNS docs, partial setup · plans page</span></div>
+      <div class="trap"><div class="diamond"><span>3</span></div><h3>DNSSEC has to come off first</h3><p>Remove the DS record at your registrar and wait out its TTL before you change nameservers. Skip this and validating resolvers return SERVFAIL, so your site disappears for their users.</p><span class="src">DNS docs, DNSSEC</span></div>
+      <div class="trap"><div class="diamond"><span>4</span></div><h3>Email Routing only works on Cloudflare DNS</h3><p>Cloudflare's docs say you must use Cloudflare DNS for it. Set up the new forwarder and its MX, SPF and DKIM records before the switch.</p><span class="src">Email Routing docs</span></div>
+      <div class="trap"><div class="diamond"><span>5</span></div><h3>Origin certificates only Cloudflare trusts</h3><p>Origin CA certificates encrypt the hop from Cloudflare to your server. Turn the proxy off and visitors get certificate errors. Replace them before you cut over.</p><span class="src">SSL docs, Origin CA</span></div>
+      <div class="trap"><div class="diamond"><span>6</span></div><h3>Video and large files need paid add-ons</h3><p>Outside Enterprise, the CDN terms send video and large files to Stream, Images or the Developer Platform. Cloudflare may restrict a zone that serves a disproportionate share of large files.</p><span class="src">Service-specific terms, CDN</span></div>
+    </div>
+    <div class="free-exits" aria-label="Exits Cloudflare already provides">
+      <div class="free-exit"><b>Zone file export</b>Dashboard or API. Strip the <code>cf-proxied</code> and <code>cf_tags</code> markers.</div>
+      <div class="free-exit"><b>D1 export to SQL</b><code>wrangler d1 export</code>. Fails on FTS5 and other virtual tables.</div>
+      <div class="free-exit"><b>R2 egress is free</b>Copy every bucket out over the S3 API at no transfer cost.</div>
+      <div class="free-exit"><b>workerd is Apache-2.0</b>Cloudflare's own runtime self-hosts Workers and Durable Objects.</div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="flow-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Before and after</p>
+      <h2 id="flow-h">Nine jobs at one provider become open-source parts on one server</h2>
+    </div>
+    <figure>
+      <div class="diagram">
+        <svg viewBox="0 0 1000 572" role="img" aria-label="Before: every request passes through one Cloudflare box that does DNS, TLS, cache, WAF, bot checks, DDoS, Access, Workers and storage. After: DNS at deSEC, DDoS filtering by the host network, and one server running Caddy, Coraza, Anubis, CrowdSec and Umami in front of the site.">
+          <defs>
+            <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+          </defs>
+          <g font-family="Overpass, system-ui, sans-serif" fill="currentColor">
+            <text x="20" y="28" font-size="13" font-weight="800" letter-spacing="1.5" fill="#f0b429">TODAY</text>
+            <!-- visitor -->
+            <rect x="20" y="100" width="110" height="56" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <text x="75" y="133" font-size="13" text-anchor="middle" font-weight="700">Visitor</text>
+            <!-- cloudflare box -->
+            <rect x="200" y="44" width="580" height="170" rx="10" fill="none" stroke="#d9433f" stroke-width="2.5"/>
+            <text x="216" y="68" font-size="13" font-weight="800">Cloudflare: one provider for every job</text>
+            <g font-size="12" text-anchor="middle">
+              <rect x="216" y="82" width="176" height="34" rx="6" fill="#33373a" stroke="currentColor" stroke-opacity=".4"/><text x="304" y="104">DNS</text>
+              <rect x="402" y="82" width="176" height="34" rx="6" fill="#33373a" stroke="currentColor" stroke-opacity=".4"/><text x="490" y="104">TLS certificates</text>
+              <rect x="588" y="82" width="176" height="34" rx="6" fill="#33373a" stroke="currentColor" stroke-opacity=".4"/><text x="676" y="104">CDN cache</text>
+              <rect x="216" y="124" width="176" height="34" rx="6" fill="#33373a" stroke="currentColor" stroke-opacity=".4"/><text x="304" y="146">WAF</text>
+              <rect x="402" y="124" width="176" height="34" rx="6" fill="#33373a" stroke="currentColor" stroke-opacity=".4"/><text x="490" y="146">Bot checks, Turnstile</text>
+              <rect x="588" y="124" width="176" height="34" rx="6" fill="#33373a" stroke="currentColor" stroke-opacity=".4"/><text x="676" y="146">DDoS absorption</text>
+              <rect x="216" y="166" width="176" height="34" rx="6" fill="#33373a" stroke="currentColor" stroke-opacity=".4"/><text x="304" y="188">Access, Tunnel</text>
+              <rect x="402" y="166" width="176" height="34" rx="6" fill="#33373a" stroke="currentColor" stroke-opacity=".4"/><text x="490" y="188">Workers</text>
+              <rect x="588" y="166" width="176" height="34" rx="6" fill="#33373a" stroke="currentColor" stroke-opacity=".4"/><text x="676" y="188">R2, KV, D1</text>
+            </g>
+            <!-- origin -->
+            <rect x="850" y="100" width="130" height="56" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <text x="915" y="133" font-size="13" text-anchor="middle" font-weight="700">Your origin</text>
+            <line x1="130" y1="128" x2="196" y2="128" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)"/>
+            <text x="163" y="120" font-size="11" text-anchor="middle" fill="#b8bcb5">requests</text>
+            <line x1="780" y1="128" x2="846" y2="128" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)"/>
+            <text x="813" y="120" font-size="11" text-anchor="middle" fill="#b8bcb5">forwards</text>
+            <text x="490" y="236" font-size="12" text-anchor="middle" fill="#d9433f" font-weight="700">One provider runs all nine jobs. On 18 Nov 2025 one bad file took down six of its products.</text>
+
+            <line x1="20" y1="262" x2="980" y2="262" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="10 8" stroke-width="2"/>
+
+            <text x="20" y="296" font-size="13" font-weight="800" letter-spacing="1.5" fill="#f0b429">AFTER THE EXIT: ONE SERVER</text>
+            <rect x="20" y="410" width="110" height="56" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <text x="75" y="443" font-size="13" text-anchor="middle" font-weight="700">Visitor</text>
+            <rect x="190" y="312" width="210" height="58" rx="8" fill="#0b6b46" stroke="currentColor" stroke-width="1.5"/>
+            <text x="295" y="337" font-size="13" text-anchor="middle" font-weight="800">DNS at deSEC</text>
+            <text x="295" y="356" font-size="11" text-anchor="middle">PowerDNS inside, DNSSEC signed</text>
+            <path d="M75 410 V341 H186" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)"/>
+            <text x="82" y="392" font-size="11" fill="#b8bcb5">1. resolves</text>
+            <rect x="190" y="410" width="210" height="58" rx="8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4"/>
+            <text x="295" y="435" font-size="13" text-anchor="middle" font-weight="800">Host network filter</text>
+            <text x="295" y="454" font-size="11" text-anchor="middle">DDoS filtering your host includes</text>
+            <line x1="130" y1="439" x2="186" y2="439" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)"/>
+            <text x="158" y="431" font-size="11" text-anchor="middle" fill="#b8bcb5">2. packets</text>
+            <rect x="450" y="372" width="530" height="164" rx="10" fill="none" stroke="#0b6b46" stroke-width="3"/>
+            <text x="466" y="396" font-size="13" font-weight="800">Your server: one VPS, open-source parts</text>
+            <line x1="400" y1="439" x2="457" y2="439" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)"/>
+            <text x="425" y="431" font-size="11" text-anchor="middle" fill="#b8bcb5">3. clean</text>
+            <g font-size="11" text-anchor="middle">
+              <rect x="461" y="410" width="110" height="58" rx="6" fill="#0b6b46"/><text x="516" y="430" font-weight="800">Caddy</text><text x="516" y="446">HTTPS, cache,</text><text x="516" y="460">redirects</text>
+              <rect x="594" y="410" width="110" height="58" rx="6" fill="#0b6b46"/><text x="649" y="434" font-weight="800">Coraza + CRS</text><text x="649" y="451">WAF rules</text>
+              <rect x="727" y="410" width="110" height="58" rx="6" fill="#0b6b46"/><text x="782" y="434" font-weight="800">Anubis</text><text x="782" y="451">bot challenge</text>
+              <rect x="860" y="410" width="110" height="58" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="915" y="434" font-weight="800">Your site</text><text x="915" y="451">or app</text>
+            </g>
+            <line x1="571" y1="439" x2="590" y2="439" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)"/>
+            <line x1="704" y1="439" x2="723" y2="439" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)"/>
+            <line x1="837" y1="439" x2="856" y2="439" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)"/>
+            <g font-size="11">
+              <rect x="461" y="486" width="243" height="36" rx="6" fill="#08573a"/><text x="475" y="508"><tspan font-weight="800">CrowdSec</tspan> reads logs, bans abusers</text>
+              <rect x="727" y="486" width="243" height="36" rx="6" fill="#08573a"/><text x="741" y="508"><tspan font-weight="800">Umami</tspan> cookie-free analytics</text>
+            </g>
+            <line x1="516" y1="486" x2="516" y2="472" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)"/>
+            <text x="490" y="560" font-size="12" text-anchor="middle" fill="#b8bcb5">A bad change to one part stays in that part. Dashed box: protection your host includes, not software you run.</text>
+          </g>
+        </svg>
+      </div>
+      <figcaption>Request path before and after. Email forwarding and the tunnel are left off because a page request does not pass through them.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section aria-labelledby="route-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Route</p>
+      <h2 id="route-h">Seven steps, in this order</h2>
+      <p class="lede">Build the new server next to the old setup and switch DNS last. On Free and Pro, moving DNS is what moves your traffic.</p>
+    </div>
+    <ol class="route">
+      <li><div class="mile">1</div><div><h3>Survey</h3><p>Export the DNS zone. Write down your rules and redirects, Email Routing addresses, Tunnel and Pages projects. Check who your registrar is and whether DNSSEC is on.</p><div class="tools"><span>zone file export</span></div></div></li>
+      <li><div class="mile">2</div><div><h3>Free the domain</h3><p>On Cloudflare Registrar, start the transfer to another registrar now; ICANN's 60-day locks can stall you. At any other registrar you only change nameservers later.</p><div class="tools"><span>any registrar</span></div></div></li>
+      <li><div class="mile">3</div><div><h3>Build the server</h3><p>Rent a VPS from a host whose network filters DDoS floods. Install Caddy with the Cloudflare DNS module, so it fetches real certificates while Cloudflare still answers for your domain. Add Coraza + CRS in detection mode, Anubis, CrowdSec and Umami.</p><div class="tools"><span>Caddy</span><span>caddy-dns/cloudflare</span><span>Coraza + CRS</span><span>Anubis</span><span>CrowdSec</span><span>Umami</span></div></div></li>
+      <li><div class="mile">4</div><div><h3>Rebuild DNS and mail</h3><p>Import the zone into deSEC without the <code>cf-</code> tags and point the records at the new server. Set up the new mail forwarder with its MX, SPF and DKIM records.</p><div class="tools"><span>deSEC</span><span>Stalwart</span></div></div></li>
+      <li><div class="mile">5</div><div><h3>Test before you switch</h3><p>Add the new server to your hosts file and click through the whole site. Read the WAF log, then switch it from detection to blocking.</p></div></li>
+      <li><div class="mile">6</div><div><h3>Switch</h3><p>Remove the DS record at your registrar and wait out its TTL. Point Cloudflare's records at the new server too, then change the nameservers to deSEC's. Resolvers can keep asking the old ones for up to 48 hours (the NS TTL for .com), and this way both paths reach the same server. Last, add deSEC's DS record and switch Caddy to the deSEC DNS module.</p><div class="tools"><span>deSEC</span><span>caddy-dns/desec</span></div></div></li>
+      <li><div class="mile">7</div><div><h3>Keep a way back</h3><p>Keep the exported zone and the Cloudflare account until the new setup has held through a full traffic cycle. Then delete the zone.</p></div></li>
+    </ol>
+  </div>
+</section>
+
+<section aria-labelledby="limits-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Read before you drive</p>
+      <h2 id="limits-h">When to stay, and where the road moved</h2>
+    </div>
+    <div class="two-col">
+      <div class="closed">
+        <h3>Stay on Cloudflare if</h3>
+        <ul>
+          <li><b>Your site draws big attacks often.</b> Your host's included filter has limits you don't set, and application-layer floods still reach your server.</li>
+          <li><b>Your visitors are worldwide and you have measured that a CDN helps.</b> One server sits in one place. Cloudflare lists 348 cities.</li>
+          <li><b>Nobody can look after a server.</b> Caddy renews certificates on its own, but someone still patches the box and answers when it breaks.</li>
+          <li><b>Money is your only reason.</b> Free costs $0. Against Pro ($20 a month billed yearly) a small VPS is cheaper on paper, but you pay in time.</li>
+        </ul>
+      </div>
+      <div class="detour">
+        <h3>Detours</h3>
+        <ul>
+          <li><b>MinIO is off the list.</b> Its GitHub repo is archived and its README says it is no longer maintained.</li>
+          <li><b>Varnish Cache is now Vinyl Cache.</b> The GitHub repo was archived on 2026-02-16 and the project moved to its own forge. Still BSD-2.</li>
+          <li><b>Open core.</b> Pangolin, authentik, Dokploy and NetBird keep some parts under separate or commercial licenses. Read those before you resell.</li>
+          <li><b>AGPL.</b> Garage, Stalwart, BunkerWeb and Plausible CE: if you modify them and serve them over a network, publish your changes.</li>
+          <li><b>workerd is not a hardened sandbox.</b> Its README says to run untrusted code inside a VM. Its clustering is still experimental.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="signs-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">The full catalogue</p>
+      <h2 id="signs-h">Outgrowing one server? All 17 exits</h2>
+      <p class="lede">Every core Cloudflare feature with an open-source replacement. The first name on each sign is our pick for a bigger setup. Licenses come from each project's license file; GitHub stars as of 2026-12-04.</p>
+    </div>
+    <div class="key">
+      <span><span class="chip perm">MIT</span>permissive license (MIT, BSD, Apache)</span>
+      <span><span class="chip copy">GPL</span>copyleft license (GPL, AGPL): changes you distribute or serve stay open</span>
+      <span><span class="lanes"><i class="on"></i><i></i><i></i></span> effort to migrate, our estimate</span>
+      <span><span class="kit-key">ONE-SERVER KIT</span>covered by the small-site setup above</span>
+    </div>
+    <div class="signs" id="signs"></div>
+  </div>
+</section>
+
+
+<section aria-labelledby="src-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Sources</p>
+      <h2 id="src-h">Where every fact came from</h2>
+      <p class="note">All read on 2026-12-04. This guide uses primary documents only; it includes no customer interviews or benchmarks. Effort ratings are our estimate.</p>
+    </div>
+    <ol class="sources">
+      <li><a href="https://w3techs.com/technologies/details/cn-cloudflare">W3Techs, usage statistics of Cloudflare</a></li>
+      <li><a href="https://www.cloudflare.com/network/">Cloudflare network page</a></li>
+      <li><a href="https://www.cloudflare.com/plans/network-cdn/">Cloudflare plans, network and CDN</a></li>
+      <li><a href="https://developers.cloudflare.com/registrar/faq/">Cloudflare Registrar FAQ</a></li>
+      <li><a href="https://developers.cloudflare.com/dns/zone-setups/partial-setup/">DNS partial (CNAME) setup</a></li>
+      <li><a href="https://developers.cloudflare.com/dns/dnssec/">DNSSEC</a></li>
+      <li><a href="https://developers.cloudflare.com/email-routing/get-started/enable-email-routing/">Email Routing, getting started</a></li>
+      <li><a href="https://developers.cloudflare.com/ssl/origin-configuration/origin-ca/">Origin CA certificates</a></li>
+      <li><a href="https://www.cloudflare.com/service-specific-terms-application-services/">Service-specific terms, application services</a></li>
+      <li><a href="https://developers.cloudflare.com/dns/manage-dns-records/how-to/import-and-export/">DNS records import and export</a></li>
+      <li><a href="https://developers.cloudflare.com/d1/best-practices/import-export-data/">D1 import and export</a></li>
+      <li><a href="https://developers.cloudflare.com/r2/pricing/">R2 pricing</a></li>
+      <li><a href="https://blog.cloudflare.com/tag/post-mortem/">Cloudflare postmortem index</a></li>
+      <li><a href="https://blog.cloudflare.com/18-november-2025-outage/">Cloudflare outage on 18 November 2025</a></li>
+      <li><a href="https://caddyserver.com/docs/automatic-https">Caddy automatic HTTPS</a></li>
+      <li><a href="https://desec.readthedocs.io/">deSEC documentation</a></li>
+      <li><a href="https://www.hetzner.com/unternehmen/ddos-schutz/">Hetzner DDoS protection</a></li>
+      <li><a href="https://www.ovhcloud.com/en/security/anti-ddos/">OVHcloud Anti-DDoS</a></li>
+      <li><a href="https://github.com/TecharoHQ/anubis">Anubis README</a></li>
+      <li><a href="https://github.com/cloudflare/workerd">workerd README</a></li>
+      <li><a href="https://github.com/minio/minio">MinIO README</a></li>
+      <li><a href="https://vinyl-cache.org/organization/moving.html">Vinyl Cache move notice</a></li>
+      <li>Every other project named here: its GitHub repository and license file</li>
+    </ol>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">Cloudflare is a trademark of Cloudflare, Inc. This guide is independent and is not affiliated with or endorsed by Cloudflare.</div>
+</footer>
+
+<script>
+(function () {
+  // ---------- Incident timeline (data from Cloudflare postmortems) ----------
+  var incidents = [
+    { d: "2025-02-06", t: "R2 object storage and products that depend on it", dur: null },
+    { d: "2025-03-21", t: "R2 elevated error rates", dur: null },
+    { d: "2025-06-12", t: "Workers KV, Access, WARP and dashboard", dur: "up to 2h 28m" },
+    { d: "2025-08-21", t: "Congested links to AWS us-east-1", dur: null },
+    { d: "2025-09-12", t: "Dashboard and APIs", dur: "about 1h" },
+    { d: "2025-11-18", t: "Core proxy: CDN and security services, Turnstile, Workers KV, Access, dashboard login, Email Security", dur: "5h 46m to full recovery", big: true },
+    { d: "2025-12-05", t: "Core traffic, after a config change made to mitigate a React Server Components vulnerability", dur: "about 25 min" },
+    { d: "2026-01-22", t: "BGP route leak from a Miami data center", dur: null },
+    { d: "2026-02-20", t: "Customer BYOIP routes withdrawn by a cleanup task", dur: null }
+  ];
+  var milestone = { d: "2026-05-01", t: "Resilience program declared complete" };
+
+  var NS = "http://www.w3.org/2000/svg";
+  var svg = document.getElementById("timeline");
+  var box = document.getElementById("timeline-box");
+  var tip = document.getElementById("tip");
+  var start = Date.UTC(2025, 0, 1), end = Date.UTC(2026, 6, 1);
+  var X0 = 40, X1 = 960, BASE = 160;
+  function x(dateStr) {
+    var p = dateStr.split("-").map(Number);
+    return X0 + (X1 - X0) * (Date.UTC(p[0], p[1] - 1, p[2]) - start) / (end - start);
+  }
+  function el(name, attrs, text) {
+    var n = document.createElementNS(NS, name);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function fmt(dateStr) {
+    var p = dateStr.split("-").map(Number);
+    var m = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][p[1] - 1];
+    return p[2] + " " + m + " " + p[0];
+  }
+
+  // axis + quarter ticks
+  svg.appendChild(el("line", { x1: X0, x2: X1, y1: BASE, y2: BASE, stroke: "currentColor", "stroke-opacity": ".35", "stroke-width": 2 }));
+  [["2025-01-01","Jan 2025"],["2025-04-01","Apr"],["2025-07-01","Jul"],["2025-10-01","Oct"],["2026-01-01","Jan 2026"],["2026-04-01","Apr"],["2026-07-01","Jul 2026"]].forEach(function (q, i, arr) {
+    var xx = x(q[0]);
+    svg.appendChild(el("line", { x1: xx, x2: xx, y1: BASE + 4, y2: BASE + 12, class: "grid", "stroke-width": 1.5 }));
+    var anchor = i === 0 ? "start" : (i === arr.length - 1 ? "end" : "middle");
+    svg.appendChild(el("text", { x: xx, y: BASE + 30, class: "tick", "text-anchor": anchor }, q[1]));
+  });
+
+  // milestone annotation
+  var mx = x(milestone.d);
+  svg.appendChild(el("line", { x1: mx, x2: mx, y1: 62, y2: BASE, stroke: "currentColor", "stroke-opacity": ".55", "stroke-dasharray": "4 4", "stroke-width": 1.5 }));
+  svg.appendChild(el("text", { x: mx - 6, y: 78, "text-anchor": "end", "font-size": 12, fill: "currentColor", "font-family": "Overpass, sans-serif" }, "1 May 2026: resilience"));
+  svg.appendChild(el("text", { x: mx - 6, y: 94, "text-anchor": "end", "font-size": 12, fill: "currentColor", "font-family": "Overpass, sans-serif" }, "program declared complete"));
+
+  // Nov 18 direct annotation
+  var big = incidents[5], bx = x(big.d);
+  svg.appendChild(el("line", { x1: bx, x2: bx, y1: 52, y2: BASE - 16, stroke: "#d9433f", "stroke-width": 1.5 }));
+  svg.appendChild(el("text", { x: bx - 8, y: 30, "text-anchor": "end", "font-size": 14, "font-weight": 800, fill: "currentColor", "font-family": "Overpass, sans-serif" }, "18 Nov 2025: 5h 46m"));
+  svg.appendChild(el("text", { x: bx - 8, y: 48, "text-anchor": "end", "font-size": 12, fill: "#b8bcb5", "font-family": "Overpass, sans-serif" }, "CDN and security, Turnstile, KV, Access, dashboard, Email Security"));
+
+  function showTip(item, cx) {
+    tip.innerHTML = "";
+    var b = document.createElement("b"); b.textContent = fmt(item.d); tip.appendChild(b);
+    tip.appendChild(document.createTextNode(item.t));
+    var dd = document.createElement("div"); dd.style.marginTop = "4px"; dd.style.fontWeight = "700";
+    dd.textContent = item.dur ? "Duration: " + item.dur : "Duration not stated in the postmortem";
+    tip.appendChild(dd);
+    var r = svg.getBoundingClientRect(), br = box.getBoundingClientRect();
+    var scale = r.width / 1000;
+    var left = (r.left - br.left) + box.scrollLeft + cx * scale - 140;
+    left = Math.max(8, Math.min(left, box.scrollWidth - 296));
+    tip.style.left = left + "px";
+    tip.style.top = ((r.top - br.top) + (BASE + 22) * scale + 18) + "px";
+    tip.classList.add("show");
+  }
+  function hideTip() { tip.classList.remove("show"); }
+
+  incidents.forEach(function (item, i) {
+    var cx = x(item.d), r = item.big ? 14 : 11;
+    var g = el("g", { class: "marker", tabindex: 0, role: "img", "aria-label": fmt(item.d) + ": " + item.t + ". " + (item.dur ? "Duration " + item.dur : "Duration not stated") });
+    g.appendChild(el("circle", { cx: cx, cy: BASE, r: 20, fill: "transparent" }));
+    g.appendChild(el("circle", { class: "dot", cx: cx, cy: BASE, r: r, fill: "#d9433f", stroke: "#33373a", "stroke-width": 2 }));
+    g.appendChild(el("text", { x: cx, y: BASE + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "#ffffff", "font-family": "Overpass, sans-serif" }, String(i + 1)));
+    g.addEventListener("pointerenter", function () { showTip(item, cx); });
+    g.addEventListener("pointerleave", hideTip);
+    g.addEventListener("focus", function () { showTip(item, cx); });
+    g.addEventListener("blur", hideTip);
+    svg.appendChild(g);
+  });
+
+  var list = document.getElementById("incident-list");
+  incidents.forEach(function (item, i) {
+    var li = document.createElement("li");
+    var n = document.createElement("span"); n.className = "n"; n.textContent = i + 1; li.appendChild(n);
+    var body = document.createElement("span");
+    var d = document.createElement("span"); d.className = "d"; d.textContent = fmt(item.d); body.appendChild(d);
+    body.appendChild(document.createTextNode(item.t + ". "));
+    var du = document.createElement("span"); du.className = "dur"; du.textContent = item.dur ? "Duration: " + item.dur + "." : "Duration not stated."; body.appendChild(du);
+    li.appendChild(body);
+    list.appendChild(li);
+  });
+
+  // ---------- Exit signs ----------
+  // lic: [label, "perm"|"copy"]; effort: 1 low, 2 medium, 3 high (our estimate)
+  var signs = [
+    { cf: "DNS", kit: true, pick: "PowerDNS Authoritative", lic: [["GPL-2.0","copy"]], stars: "4.5k", also: "NSD, CoreDNS, deSEC (hosted, MIT stack)", effort: 1, why: "Export the zone file, strip the cf- tags, run two providers." },
+    { cf: "CDN & cache", pick: "Apache Traffic Server", lic: [["Apache-2.0","perm"]], stars: "2.0k", also: "Vinyl Cache (ex-Varnish), nginx", effort: 3, why: "The cache software is free. Points of presence are not." },
+    { cf: "Load balancing", pick: "HAProxy", lic: [["GPL-2.0","copy"]], stars: "7.0k", also: "Envoy, Traefik", effort: 2, why: "Health checks and failover move into config you own." },
+    { cf: "Universal SSL", kit: true, pick: "Let's Encrypt + Caddy", lic: [["Apache-2.0","perm"]], stars: "80k", also: "certbot, lego, cert-manager", effort: 1, why: "Swap Cloudflare Origin CA certs for public ones first." },
+    { cf: "WAF", kit: true, pick: "Coraza + OWASP CRS", lic: [["Apache-2.0","perm"]], stars: "4.1k", also: "ModSecurity v3, BunkerWeb (AGPL)", effort: 2, why: "Custom rules get rewritten from Cloudflare's rule language into SecLang." },
+    { cf: "DDoS protection", kit: true, pick: "CrowdSec + FastNetMon", lic: [["MIT","perm"],["GPL-2.0","copy"]], stars: "16k", also: "fail2ban", effort: 3, why: "These detect and ban. Absorbing a flood takes upstream capacity." },
+    { cf: "Turnstile & bots", kit: true, pick: "Anubis", lic: [["MIT","perm"]], stars: "25k", also: "Cap, ALTCHA", effort: 1, why: "Proof-of-work challenge with no third-party tracking." },
+    { cf: "Tunnel", kit: true, pick: "frp", lic: [["Apache-2.0","perm"]], stars: "111k", also: "zrok (OpenZiti), Headscale", effort: 1, why: "Your origin dials out to a relay you run." },
+    { cf: "Zero Trust Access", pick: "Pomerium", lic: [["Apache-2.0","perm"]], stars: "5.1k", also: "Authelia, Keycloak, oauth2-proxy", effort: 2, why: "Rebuild Access policies against your identity provider." },
+    { cf: "Workers", pick: "workerd", lic: [["Apache-2.0","perm"]], stars: "9.5k", also: "Deno, Spin", effort: 2, why: "Cloudflare's own runtime. Same code, your servers." },
+    { cf: "Durable Objects", pick: "workerd cluster", lic: [["Apache-2.0","perm"]], stars: "9.5k", also: "Rivet Actors", effort: 3, why: "Supported in workerd. Multi-node clustering is experimental." },
+    { cf: "R2", pick: "Garage", lic: [["AGPL-3.0","copy"]], stars: "5.0k", also: "SeaweedFS, RustFS, Ceph RGW", effort: 2, why: "S3 API on both sides, and R2 egress is free." },
+    { cf: "KV & Queues", pick: "Valkey", lic: [["BSD-3","perm"]], stars: "28k", also: "NATS JetStream, RabbitMQ", effort: 2, why: "Binding calls become client-library calls." },
+    { cf: "D1", pick: "libSQL", lic: [["MIT","perm"]], stars: "17k", also: "rqlite", effort: 1, why: "wrangler d1 export gives SQL. FTS5 tables block it." },
+    { cf: "Pages", kit: true, pick: "Coolify", lic: [["Apache-2.0","perm"]], stars: "68k", also: "Caddy static, Dokploy", effort: 1, why: "Git push to deploy, on a box you own." },
+    { cf: "Web Analytics", kit: true, pick: "Umami", lic: [["MIT","perm"]], stars: "41k", also: "Plausible CE (AGPL), Matomo (GPL)", effort: 1, why: "Cookie-free, self-hosted." },
+    { cf: "Email Routing", kit: true, pick: "Stalwart", lic: [["AGPL-3.0","copy"]], stars: "17k", also: "a hosted forwarder; Forward Email (MPL-2.0 plus BSL parts)", effort: 2, why: "Deliverability (SPF, DKIM, sender reputation) becomes your job." }
+  ];
+  var effortWord = ["", "Low", "Medium", "High"];
+  var grid = document.getElementById("signs");
+  signs.forEach(function (s, i) {
+    var card = document.createElement("article"); card.className = "sign";
+    var num = String(i + 1).padStart(2, "0");
+    card.setAttribute("aria-label", "Exit " + num + ": " + s.cf + " to " + s.pick);
+    var tab = document.createElement("div"); tab.className = "tab"; tab.textContent = "EXIT " + num; card.appendChild(tab);
+    if (s.kit) { var kt = document.createElement("div"); kt.className = "kit-tab"; kt.textContent = "ONE-SERVER KIT"; card.appendChild(kt); }
+    var from = document.createElement("div"); from.className = "from"; from.textContent = "Leaving Cloudflare " + s.cf; card.appendChild(from);
+    var pick = document.createElement("div"); pick.className = "pick"; pick.textContent = s.pick; card.appendChild(pick);
+    var meta = document.createElement("div"); meta.className = "meta";
+    s.lic.forEach(function (l) { var c = document.createElement("span"); c.className = "chip " + l[1]; c.textContent = l[0]; meta.appendChild(c); });
+    var st = document.createElement("span"); st.className = "stars"; st.textContent = s.stars + " stars"; meta.appendChild(st);
+    card.appendChild(meta);
+    var why = document.createElement("div"); why.className = "why"; why.textContent = s.why; card.appendChild(why);
+    var also = document.createElement("div"); also.className = "also"; also.textContent = "Also: " + s.also; card.appendChild(also);
+    var ef = document.createElement("div"); ef.className = "effort";
+    var lanes = document.createElement("span"); lanes.className = "lanes"; lanes.setAttribute("aria-hidden", "true");
+    for (var k = 1; k <= 3; k++) { var b = document.createElement("i"); if (k <= s.effort) b.className = "on"; lanes.appendChild(b); }
+    ef.appendChild(lanes);
+    ef.appendChild(document.createTextNode("Effort: " + effortWord[s.effort]));
+    card.appendChild(ef);
+    grid.appendChild(card);
+  });
+})();
+</script>
+</body>
+</html>
