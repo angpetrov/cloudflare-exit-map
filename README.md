@@ -159,7 +159,57 @@ Licenses checked against each repo's license file; stars from GitHub on 2026-12-
 - **The argument is ownership.** Your registrar, your DNS, your TLS keys, your logs, and no shared outage with about 30% of websites.
 - **Stay on Cloudflare if** the site draws large attacks often, the audience is worldwide and you have measured that a CDN helps, or nobody can look after a server.
 
-## Sources
+## 9. Corporates: Cloudflare Business and Enterprise to Amazon CloudFront
+
+All AWS figures read from AWS's own pricing pages, SLAs and documentation on 2026-12-04. US prices.
+
+### Price lists side by side
+
+| Tier | Cloudflare | CloudFront flat-rate plan |
+|---|---|---|
+| Free | $0 | $0 (1M requests, 100 GB, 5 WAF rules) |
+| Pro | $20/mo yearly, $25 monthly | $15 (10M requests, 50 TB, 25 WAF rules) |
+| Business | $200/mo yearly, $250 monthly; 100% uptime SLA | $200 (125M requests, 50 TB, 50 WAF rules, self-identifying bots); uptime SLA from this tier |
+| Top | Enterprise ("Contract"): custom price, 24/7/365 phone support | Premium $1,000 (500M requests, 50 TB); Custom: contact sales |
+
+- CloudFront flat-rate plans are per distribution, with no overage charges. All include DNS, always-on DDoS protection, CDN and edge compute. Private VPC origins and the uptime SLA start at Business. Origin failover starts at Premium.
+- CloudFront pay-as-you-go: always free each month 1 TB out, 10M requests, 2M CloudFront Functions invocations. Then $0.085/GB (US, Mexico, Canada, next 9 TB) and $0.0100 per 10,000 HTTPS requests. Origin fetches from any AWS origin are free.
+- CloudFront SLA (pay-as-you-go): 99.9% monthly uptime; credits 10% below 99.9%, 25% below 99.0%, 100% below 95.0%. Last updated 2022-05-05.
+
+### Feature map
+
+| Cloudflare | AWS | AWS price or limit |
+|---|---|---|
+| Authoritative DNS | Route 53 | $0.50 per hosted zone/month (first 25), $0.40 per million standard queries; alias queries to CloudFront free; SLA credits start below 100% monthly uptime |
+| CDN | CloudFront | see above |
+| Universal/Advanced SSL | ACM public certificates | must be requested or imported in us-east-1 to use with CloudFront; ACM issues RSA keys up to 2048 bits; ACM renews its own certificates |
+| WAF, rate limiting | AWS WAF | until 2027-01-31: $5 per web ACL/month, $1 per rule/month, $0.60 per million requests. From 2027-02-01: $0.01 per protected resource-hour, $0.60 per million base requests, $5 per million premium requests |
+| Bot Management | AWS WAF Bot Control | Common: $10/month per web ACL + $1 per million requests (first 10M free). Targeted: $10/month + $10 per million (first 1M free) |
+| Turnstile | AWS WAF CAPTCHA and Challenge | $0.40 per 1,000 CAPTCHA attempts; $0.40 per million Challenge responses |
+| DDoS | Shield Standard / Shield Advanced | Standard: free, automatic, network and transport layer. Advanced: $3,000/month per payer account, 1-year commitment, DDoS cost protection, 24/7 Shield Response Team, AWS WAF included up to 50 billion requests/month |
+| Load balancing | Route 53 health checks with weighted or failover routing | $0.50 per health check/month (AWS endpoint), $0.75 (non-AWS) |
+| Tunnel | CloudFront VPC origins | ALB, NLB or EC2 in private subnets; the VPC still needs an internet gateway; no gRPC; no Lambda@Edge origin triggers |
+| Access (Zero Trust) | AWS Verified Access | $0.27 per application-hour + $0.02 per GB processed (US East) |
+| Workers | CloudFront Functions or Lambda@Edge | Functions: JavaScript (ECMAScript 5.1 compliant), sub-millisecond, 2 MB memory, 10 KB code, no request body, one network call to an origin on the same distribution, $0.10 per million. Lambda@Edge: Node.js and Python, up to 30 s, up to 10 GB memory on origin events, 50 MB code, up to 10,000 requests per second per Region, $0.60 per million requests + duration |
+| Workers KV | CloudFront KeyValueStore | read from CloudFront Functions (JavaScript runtime 2.0); written through its API |
+| Durable Objects | no direct AWS equivalent | run workerd (Apache-2.0) on AWS compute behind CloudFront |
+| R2 | S3 | origin fetches to CloudFront free; R2's own egress is free, CloudFront's is not past 1 TB |
+
+### Cutover mechanics (Route 53 + Cloudflare partial setup)
+
+- **Partial setup:** Business and Enterprise zones can be converted from full to CNAME setup in the dashboard. Each proxied hostname then gets a CNAME at the new DNS provider pointing to `{hostname}.cdn.cloudflare.net`, and the `cloudflare-verify` TXT record must stay while the zone is on CNAME setup.
+- **Weighted routing:** Route 53 weighted records share the same name and type; each gets a share of traffic equal to its weight over the total. Weight 0 stops traffic. Weights like 1 and 255 send 1/256 of traffic to the first.
+- **So, per hostname:** two weighted CNAMEs (to `{hostname}.cdn.cloudflare.net` and to the distribution's `*.cloudfront.net` name) move traffic gradually from Cloudflare to CloudFront.
+- **The apex is the exception.** Route 53 cannot hold a CNAME at the zone apex, and alias records only point to selected AWS resources. The apex cannot point at Cloudflare's CNAME target from Route 53, so it moves to CloudFront (alias) in one step.
+- **Zone import:** the Route 53 FAQ says it imports standard zone files. Strip Cloudflare's `cf-` tags first.
+- **CloudFront alternate domain names** must be covered by the attached certificate's SAN field.
+
+### Concentration on the AWS side
+
+- AWS's post-event summary for 2025-10-19/20 in us-east-1: a latent race condition in DynamoDB's DNS automation left an empty DNS record. From 11:48 PM PDT Oct 19 to 2:20 PM PDT Oct 20 (about 14h 32m), with DynamoDB, EC2 launches, NLB, Lambda, ECS/EKS/Fargate, STS, IAM sign-in, Redshift and others affected. CloudFront is not listed among affected services.
+- Certificates for CloudFront live in us-east-1.
+- The weighted setup built for the cutover is also a two-CDN setup. Stopping at a split instead of 0/100 keeps a second road open, at the cost of paying for both.
+
 
 - SEC 8-K Ex. 99.1, Q3 2026 results: https://www.sec.gov/Archives/edgar/data/0001477333/000147733326000060/q326exhibit991.htm
 - SEC 10-Q, quarter ended 2026-09-30: https://www.sec.gov/Archives/edgar/data/0001477333/000147733326000061/cloud-20260930.htm
@@ -187,4 +237,21 @@ Licenses checked against each repo's license file; stars from GitHub on 2026-12-
 - Hetzner Cloud pricing: https://www.hetzner.com/cloud/
 - OVHcloud Anti-DDoS: https://www.ovhcloud.com/en/security/anti-ddos/
 - Anubis README: https://github.com/TecharoHQ/anubis
+- CloudFront flat-rate pricing: https://aws.amazon.com/cloudfront/pricing/
+- CloudFront pay-as-you-go pricing: https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/
+- CloudFront SLA: https://aws.amazon.com/cloudfront/sla/
+- AWS WAF pricing: https://aws.amazon.com/waf/pricing/
+- AWS Shield pricing: https://aws.amazon.com/shield/pricing/
+- Route 53 pricing: https://aws.amazon.com/route53/pricing/
+- Route 53 SLA: https://aws.amazon.com/route53/sla/
+- Route 53 weighted routing: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-weighted.html
+- Route 53 alias vs CNAME: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html
+- CloudFront certificate requirements: https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cnames-and-https-requirements.html
+- CloudFront Functions vs Lambda@Edge: https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html
+- CloudFront KeyValueStore: https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/kvs-with-functions.html
+- CloudFront VPC origins: https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html
+- AWS Verified Access pricing: https://aws.amazon.com/verified-access/pricing/
+- AWS post-event summary, us-east-1, Oct 2025: https://aws.amazon.com/message/101925/
+- Cloudflare partial setup steps: https://developers.cloudflare.com/dns/zone-setups/partial-setup/setup/
+- Cloudflare Enterprise plan page: https://www.cloudflare.com/plans/enterprise/
 - Every other repo: https://github.com/<owner>/<repo> as named in sections 5 and 8

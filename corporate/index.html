@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Corporate Cloudflare Exit Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800;900&family=Overpass+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: the page is a highway at night. Asphalt ground, reflective white paint,
+   green exit signs for every open-source way off, amber diamonds for the traps,
+   red markers for incidents. One theme by choice: road signs are one visual world. */
+:root {
+  color-scheme: dark;
+  --asphalt: #2a2d2e;
+  --shoulder: #33373a;
+  --rule: #4b5052;
+  --paint: #f3f3ee;
+  --paint-dim: #b8bcb5;
+  --sign: #0b6b46;
+  --sign-deep: #08573a;
+  --amber: #f0b429;
+  --amber-ink: #1d1d1b;
+  --incident: #d9433f;
+  --font-display: "Overpass", "Highway Gothic", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "Overpass", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Overpass Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --step--1: 0.8125rem;
+  --step-0: 1rem;
+  --step-1: 1.25rem;
+  --step-2: 1.625rem;
+  --step-3: 2.25rem;
+  --step-4: clamp(2.5rem, 6vw, 4.25rem);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--asphalt);
+  color: var(--paint);
+  font-family: var(--font-body);
+  font-size: var(--step-0);
+  line-height: 1.5;
+}
+a { color: var(--paint); text-decoration-color: var(--paint-dim); text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--amber); }
+a:focus-visible, [tabindex]:focus-visible, summary:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; border-radius: 4px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.1; }
+h2 { font-size: var(--step-3); font-weight: 900; letter-spacing: -0.01em; }
+h3 { font-size: var(--step-1); font-weight: 800; }
+p { margin: 0; max-width: 65ch; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+section { padding: 56px 0; border-top: 2px dashed var(--rule); }
+.section-head { display: grid; gap: 10px; margin-bottom: 28px; }
+.eyebrow { font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber); }
+.lede { color: var(--paint-dim); font-size: var(--step-1); line-height: 1.45; }
+.note { color: var(--paint-dim); font-size: var(--step--1); }
+code { font-family: var(--font-mono); font-size: 0.92em; background: var(--shoulder); padding: 1px 5px; border-radius: 4px; }
+
+/* ---------- Hero ---------- */
+.hero { padding: 48px 0 0; }
+.hero-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 40px; align-items: center; }
+.hero h1 { font-size: var(--step-4); font-weight: 900; letter-spacing: -0.02em; }
+.hero h1 span { color: var(--amber); }
+.hero .lede { margin-top: 18px; }
+.hero-meta { margin-top: 18px; font-family: var(--font-mono); font-size: var(--step--1); color: var(--paint-dim); }
+.big-sign {
+  position: relative; background: var(--sign); color: var(--paint);
+  border-radius: 18px; padding: 30px 28px 26px;
+  box-shadow: inset 0 0 0 4px var(--sign), inset 0 0 0 7px var(--paint), 0 18px 40px rgba(0,0,0,.35);
+}
+.big-sign .tab {
+  position: absolute; top: -26px; right: 26px; background: var(--sign); padding: 6px 16px 4px;
+  border-radius: 10px 10px 0 0; font-family: var(--font-display); font-weight: 800; letter-spacing: 0.06em;
+  box-shadow: inset 0 0 0 3px var(--paint); font-size: var(--step--1);
+}
+.big-sign .line1 { font-family: var(--font-display); font-weight: 900; font-size: var(--step-3); line-height: 1; }
+.big-sign .line2 { font-family: var(--font-display); font-weight: 700; font-size: var(--step-2); line-height: 1.1; margin-top: 6px; }
+.big-sign .bottom { display: flex; justify-content: space-between; align-items: end; margin-top: 22px; }
+.big-sign .arrow { width: 64px; height: 64px; }
+.big-sign .dist { font-family: var(--font-display); font-weight: 800; font-size: var(--step-1); }
+.road { height: 54px; margin-top: 40px; background: var(--shoulder); position: relative; overflow: hidden; }
+.road::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 6px; transform: translateY(-50%);
+  background: repeating-linear-gradient(90deg, var(--paint) 0 46px, transparent 46px 92px);
+  animation: drive 1.6s linear infinite;
+}
+@keyframes drive { from { background-position: 0 0; } to { background-position: -92px 0; } }
+@media (prefers-reduced-motion: reduce) { .road::after { animation: none; } }
+
+/* ---------- Stat tiles ---------- */
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.stat { background: var(--shoulder); border-radius: 10px; padding: 20px; display: grid; gap: 6px; align-content: start; }
+.stat .num { font-family: var(--font-body); font-weight: 800; font-size: var(--step-3); line-height: 1; }
+.stat .what { font-size: var(--step-0); }
+.stat .src { font-family: var(--font-mono); font-size: 0.75rem; color: var(--paint-dim); }
+
+/* ---------- Incident timeline ---------- */
+figure { margin: 0; }
+.chart-box { background: var(--shoulder); border-radius: 10px; padding: 18px 18px 8px; position: relative; overflow-x: auto; }
+.chart-box svg { display: block; width: 100%; min-width: 720px; height: auto; color: var(--paint); }
+.chart-box .grid { stroke: var(--rule); }
+.chart-box .tick { fill: var(--paint-dim); font-family: var(--font-mono); font-size: 11px; }
+.chart-box .marker { cursor: default; }
+.chart-box .marker:focus { outline: none; }
+.chart-box .marker:focus-visible circle.dot { stroke: var(--amber); }
+.tooltip {
+  position: absolute; pointer-events: none; background: var(--paint); color: var(--amber-ink);
+  border-radius: 8px; padding: 10px 12px; font-size: var(--step--1); line-height: 1.35; max-width: 280px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.35); opacity: 0; transition: opacity .12s;
+}
+.tooltip.show { opacity: 1; }
+.tooltip b { display: block; font-weight: 800; }
+figcaption { margin-top: 14px; color: var(--paint-dim); font-size: var(--step--1); max-width: 80ch; }
+.incident-list { list-style: none; padding: 0; margin: 22px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 20px; }
+.incident-list li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; font-size: var(--step--1); }
+.incident-list .n { width: 24px; height: 24px; border-radius: 50%; background: var(--incident); color: #fff; font-weight: 800; display: grid; place-items: center; font-size: 12px; }
+.incident-list .d { font-family: var(--font-mono); color: var(--paint-dim); display: block; }
+.incident-list .dur { font-weight: 700; }
+.fair { margin-top: 22px; border-left: 4px solid var(--paint-dim); padding: 4px 0 4px 14px; color: var(--paint-dim); }
+
+/* ---------- Traps (amber) ---------- */
+.traps { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.trap { background: var(--amber); color: var(--amber-ink); border-radius: 10px; padding: 18px 18px 16px; display: grid; gap: 8px; align-content: start; grid-template-columns: 34px 1fr; column-gap: 12px; }
+.trap .diamond { width: 26px; height: 26px; border: 3px solid var(--amber-ink); transform: rotate(45deg); margin: 6px 0 0 4px; display: grid; place-items: center; }
+.trap .diamond span { transform: rotate(-45deg); font-weight: 900; font-size: 13px; }
+.trap h3 { font-size: var(--step-0); font-weight: 800; }
+.trap p { font-size: var(--step--1); grid-column: 2; }
+.trap .src { font-family: var(--font-mono); font-size: 0.72rem; opacity: .8; grid-column: 2; }
+.free-exits { margin-top: 22px; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.free-exit { border: 2px solid var(--sign); border-radius: 10px; padding: 12px 14px; font-size: var(--step--1); }
+.free-exit b { display: block; font-size: var(--step-0); color: var(--paint); margin-bottom: 2px; }
+.free-exit { color: var(--paint-dim); }
+
+/* ---------- Diagram ---------- */
+.diagram { background: var(--shoulder); border-radius: 10px; padding: 18px; overflow-x: auto; }
+.diagram svg { display: block; width: 100%; min-width: 760px; height: auto; color: var(--paint); }
+
+/* ---------- Exit signs ---------- */
+.key { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin-bottom: 20px; font-size: var(--step--1); color: var(--paint-dim); }
+.key .chip { margin-right: 6px; }
+.signs { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 30px 18px; padding-top: 14px; }
+.sign {
+  position: relative; background: var(--sign); border-radius: 12px; padding: 22px 18px 16px;
+  box-shadow: inset 0 0 0 3px var(--sign), inset 0 0 0 5px var(--paint);
+  display: grid; gap: 8px; align-content: start;
+}
+.sign .tab {
+  position: absolute; top: -17px; right: 16px; background: var(--sign); padding: 3px 10px 1px;
+  border-radius: 7px 7px 0 0; box-shadow: inset 0 0 0 2px var(--paint);
+  font-family: var(--font-display); font-weight: 800; font-size: 0.72rem; letter-spacing: 0.08em;
+}
+.sign .from { font-family: var(--font-mono); font-size: 0.75rem; color: #d7e6dc; letter-spacing: 0.02em; }
+.sign .pick { font-family: var(--font-display); font-weight: 900; font-size: var(--step-1); line-height: 1.1; }
+.sign .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; padding: 2px 7px 1px; border-radius: 5px; display: inline-block; }
+.chip.perm { background: var(--paint); color: var(--sign-deep); }
+.chip.copy { box-shadow: inset 0 0 0 1.5px var(--paint); color: var(--paint); }
+.key .chip.perm { background: var(--paint); color: var(--sign-deep); }
+.stars { font-family: var(--font-mono); font-size: 0.72rem; color: #d7e6dc; }
+.sign .also { font-size: var(--step--1); color: #d7e6dc; }
+.sign .why { font-size: var(--step--1); }
+.effort { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-family: var(--font-mono); font-size: 0.72rem; color: #d7e6dc; }
+.lanes { display: inline-flex; gap: 3px; }
+.lanes i { width: 16px; height: 6px; border-radius: 2px; background: rgba(243,243,238,.25); }
+.lanes i.on { background: var(--paint); }
+
+/* ---------- Plan table ---------- */
+.plan { display: grid; border-top: 2px solid var(--rule); }
+.plan-row { display: grid; grid-template-columns: 1.1fr 1fr 1.5fr; gap: 18px; padding: 14px 0; border-bottom: 1px solid var(--rule); align-items: start; }
+.plan-head { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--paint-dim); padding: 10px 0; }
+.plan-row .feat { font-weight: 700; }
+.plan-row .repl { font-family: var(--font-display); font-weight: 800; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.plan-row .why { color: var(--paint-dim); font-size: var(--step--1); }
+.chip.pro { box-shadow: inset 0 0 0 1.5px var(--amber); color: var(--amber); margin-left: 4px; }
+@media (max-width: 760px) { .plan-row { grid-template-columns: 1fr; gap: 4px; } .plan-head { display: none; } }
+.sign .kit-tab, .kit-key {
+  background: var(--paint); color: var(--sign-deep); font-family: var(--font-display); font-weight: 800;
+  font-size: 0.72rem; letter-spacing: 0.08em;
+}
+.sign .kit-tab { position: absolute; top: -17px; left: 16px; padding: 3px 10px 1px; border-radius: 7px 7px 0 0; }
+.kit-key { padding: 2px 8px 1px; border-radius: 5px; margin-right: 6px; }
+
+/* ---------- Version switcher ---------- */
+.topnav { background: var(--shoulder); border-bottom: 2px dashed var(--rule); }
+.topnav .wrap { display: flex; flex-wrap: wrap; gap: 8px 14px; padding-top: 10px; padding-bottom: 10px; font-family: var(--font-mono); font-size: var(--step--1); }
+.topnav a { text-decoration: none; color: var(--paint-dim); padding: 4px 10px; border-radius: 6px; }
+.topnav a:hover { color: var(--paint); }
+.topnav a[aria-current="page"] { background: var(--paint); color: var(--asphalt); }
+
+/* ---------- Route ---------- */
+.route { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; position: relative; }
+.route li { display: grid; grid-template-columns: 64px 1fr; gap: 18px; padding-bottom: 22px; position: relative; }
+.route li::before { content: ""; position: absolute; left: 31px; top: 46px; bottom: 0; width: 0; border-left: 3px dashed var(--rule); }
+.route li:last-child::before { display: none; }
+.route .mile { width: 64px; height: 46px; background: var(--sign); border-radius: 8px; box-shadow: inset 0 0 0 2px var(--paint); display: grid; place-items: center; font-family: var(--font-display); font-weight: 900; font-size: var(--step-1); }
+.route h3 { font-size: var(--step-1); margin-top: 8px; }
+.route p { color: var(--paint-dim); margin-top: 4px; }
+.route .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.route .tools span { font-family: var(--font-mono); font-size: 0.72rem; background: var(--shoulder); padding: 2px 8px; border-radius: 5px; }
+
+/* ---------- Road closed / detours ---------- */
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.closed, .detour { border-radius: 10px; padding: 20px; display: grid; gap: 14px; align-content: start; }
+.closed { background: var(--shoulder); box-shadow: inset 6px 0 0 var(--incident); }
+.detour { background: var(--shoulder); box-shadow: inset 6px 0 0 var(--amber); }
+.closed h3, .detour h3 { font-size: var(--step-2); }
+.closed ul, .detour ul { margin: 0; padding-left: 18px; display: grid; gap: 10px; }
+.closed li, .detour li { color: var(--paint-dim); }
+.closed li b, .detour li b { color: var(--paint); }
+
+/* ---------- Sources ---------- */
+.sources { columns: 2; column-gap: 32px; font-size: var(--step--1); color: var(--paint-dim); padding-left: 18px; margin: 0; }
+.sources li { break-inside: avoid; margin-bottom: 6px; }
+footer { padding: 32px 0 56px; border-top: 2px dashed var(--rule); color: var(--paint-dim); font-size: var(--step--1); }
+
+@media (max-width: 860px) {
+  .hero-grid, .two-col { grid-template-columns: 1fr; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .incident-list { grid-template-columns: 1fr 1fr; }
+  .sources { columns: 1; }
+}
+@media (max-width: 480px) {
+  .stats, .incident-list { grid-template-columns: 1fr; }
+  .big-sign .line1 { font-size: var(--step-2); }
+}
+/* ---------- Corporate additions: blue service signs for the AWS lane ---------- */
+:root { --aws: #1f4e8c; --aws-deep: #183f72; }
+.chip.aws { background: var(--aws); color: var(--paint); }
+.chip.oss { background: var(--sign); color: var(--paint); }
+.split-sign { display: grid; gap: 10px; position: relative; }
+.split-sign .row {
+  border-radius: 14px; padding: 18px 22px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px;
+  box-shadow: inset 0 0 0 4px var(--bg), inset 0 0 0 7px var(--paint), 0 14px 32px rgba(0,0,0,.3);
+}
+.split-sign .row.aws { --bg: var(--aws); background: var(--aws); }
+.split-sign .row.oss { --bg: var(--sign); background: var(--sign); }
+.split-sign .dest { font-family: var(--font-display); font-weight: 900; font-size: var(--step-2); line-height: 1.05; }
+.split-sign .via { font-family: var(--font-display); font-weight: 700; font-size: var(--step-0); margin-top: 4px; }
+.split-sign svg { width: 48px; height: 48px; }
+.split-sign .tab {
+  position: absolute; top: -24px; right: 26px; background: var(--aws); padding: 5px 14px 3px; border-radius: 9px 9px 0 0;
+  box-shadow: inset 0 0 0 3px var(--paint); font-family: var(--font-display); font-weight: 800; letter-spacing: 0.06em; font-size: var(--step--1);
+}
+.plan-row.cols4 { grid-template-columns: 0.8fr 1.25fr 0.95fr 1.3fr; }
+.plan-row.cols3c { grid-template-columns: 0.6fr 1fr 1fr; }
+.plan-row .aws-cell b, .plan-row .oss-cell b { font-family: var(--font-display); font-weight: 800; display: block; }
+.plan-row .aws-cell span, .plan-row .oss-cell span { color: var(--paint-dim); font-size: var(--step--1); }
+.lane-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: 1px; }
+.lane-dot.aws { background: var(--aws); box-shadow: 0 0 0 1px var(--paint); }
+.lane-dot.oss { background: var(--sign); box-shadow: 0 0 0 1px var(--paint); }
+.keep { background: var(--shoulder); box-shadow: inset 6px 0 0 var(--sign); border-radius: 10px; padding: 20px; display: grid; gap: 14px; align-content: start; }
+.keep h3 { font-size: var(--step-2); }
+.keep ul { margin: 0; padding-left: 18px; display: grid; gap: 10px; }
+.keep li { color: var(--paint-dim); }
+.keep li b { color: var(--paint); }
+.route .mile.aws { background: var(--aws); }
+@media (max-width: 860px) { .plan-row.cols4, .plan-row.cols3c { grid-template-columns: 1fr; gap: 4px; } }
+</style>
+</head>
+<body>
+
+<nav class="topnav" aria-label="Versions of this guide">
+  <div class="wrap">
+    <a href="../">Small sites: Free and Pro</a>
+    <a href="./" aria-current="page">Corporates: Business and Enterprise</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="eyebrow">Field guide for Business and Enterprise plans · December 2026</p>
+      <h1>Leaving Cloudflare at company scale? Two exits: <span>AWS</span> and open source.</h1>
+      <p class="lede">For teams on Cloudflare Business or Enterprise: every core feature mapped to Amazon CloudFront and AWS, and to open source. Take one exit, or keep both lanes open. Then the weighted-DNS cutover that moves traffic one hostname at a time, and what changes in price, SLA and risk.</p>
+      <p class="hero-meta">Facts read from Cloudflare's and AWS's own docs, pricing pages, SLAs and incident reports on 2026-12-04.</p>
+    </div>
+    <div class="split-sign" role="img" aria-label="Highway sign with two exits: Amazon CloudFront to the left, open source to the right">
+      <div class="tab">TWO EXITS</div>
+      <div class="row aws">
+        <div><div class="dest">Amazon CloudFront</div><div class="via">Route 53, AWS WAF, Shield</div></div>
+        <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M50 50 L18 18 M40 16 H16 V40" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="row oss">
+        <div><div class="dest">Open source</div><div class="via">Self-hosted, your keys</div></div>
+        <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 50 L46 18 M24 16 H48 V40" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+    </div>
+  </div>
+  <div class="road" aria-hidden="true"></div>
+</header>
+
+<main>
+
+<section aria-labelledby="size-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Traffic report</p>
+      <h2 id="size-h">Four numbers before the meeting</h2>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="num">30.7%</span><span class="what">of all websites use Cloudflare</span><span class="src">W3Techs, read 2026-12-04</span></div>
+      <div class="stat"><span class="num">$200</span><span class="what">a month: the Business tier at both Cloudflare (billed yearly) and CloudFront's flat-rate plans</span><span class="src">both pricing pages</span></div>
+      <div class="stat"><span class="num">99.9%</span><span class="what">monthly uptime in CloudFront's SLA. Cloudflare Business and up promise 100%.</span><span class="src">CloudFront SLA · Cloudflare plans</span></div>
+      <div class="stat"><span class="num">14h 32m</span><span class="what">AWS us-east-1 outage, 19 to 20 October 2025</span><span class="src">AWS post-event summary</span></div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="price-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Price lists</p>
+      <h2 id="price-h">CloudFront now sells plans shaped like Cloudflare's</h2>
+      <p class="lede">CloudFront's flat-rate plans are priced per distribution, with no overage charges, and each bundles DNS, always-on DDoS protection, CDN and edge compute. Pay-as-you-go is still there.</p>
+    </div>
+    <div class="plan" role="table" aria-label="Cloudflare plans compared with CloudFront flat-rate plans">
+      <div class="plan-row plan-head cols3c" role="row"><span role="columnheader">Tier</span><span role="columnheader">Cloudflare</span><span role="columnheader">CloudFront flat-rate</span></div>
+      <div class="plan-row cols3c" role="row"><span class="feat" role="cell">Free</span><span role="cell">$0</span><span role="cell">$0 · 1M requests, 100 GB, 5 WAF rules</span></div>
+      <div class="plan-row cols3c" role="row"><span class="feat" role="cell">Pro</span><span role="cell">$20 a month billed yearly, $25 monthly</span><span role="cell">$15 · 10M requests, 50 TB, 25 WAF rules</span></div>
+      <div class="plan-row cols3c" role="row"><span class="feat" role="cell">Business</span><span role="cell">$200 a month billed yearly, $250 monthly · 100% uptime SLA</span><span role="cell">$200 · 125M requests, 50 TB, 50 WAF rules, self-identifying bots · uptime SLA and private VPC origins start here</span></div>
+      <div class="plan-row cols3c" role="row"><span class="feat" role="cell">Top tiers</span><span role="cell">Enterprise: custom price, 24/7/365 phone support</span><span role="cell">Premium $1,000 · 500M requests, 50 TB, origin failover · Custom: contact sales</span></div>
+      <div class="plan-row cols3c" role="row"><span class="feat" role="cell">Pay as you go</span><span role="cell">Fixed monthly plans; no per-GB price on the plans page</span><span role="cell">Free each month: 1 TB out, 10M requests, 2M CloudFront Functions runs. Then $0.085 per GB (US, next 9 TB) and $0.01 per 10,000 HTTPS requests. Fetches from AWS origins are free.</span></div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="map-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Feature map</p>
+      <h2 id="map-h">Every Cloudflare feature, two exits each</h2>
+      <p class="lede"><span class="lane-dot aws"></span>AWS exit: managed, priced from AWS's own pages (US). <span class="lane-dot oss"></span>Open-source exit: you run it, license checked against each project's license file.</p>
+    </div>
+    <div class="plan" role="table" aria-label="Cloudflare features with AWS and open-source equivalents">
+      <div class="plan-row plan-head cols4" role="row"><span role="columnheader">Cloudflare</span><span role="columnheader">AWS exit</span><span role="columnheader">Open-source exit</span><span role="columnheader">What to know</span></div>
+      <div class="plan-row cols4" role="row"><span class="feat" role="cell">DNS</span><span class="aws-cell" role="cell"><b>Route 53</b><span>$0.50 per zone a month, $0.40 per million queries. Alias queries to CloudFront are free.</span></span><span class="oss-cell" role="cell"><b>PowerDNS, deSEC</b></span><span class="why" role="cell">Route 53 imports standard zone files. Strip Cloudflare's cf- tags first.</span></div>
+      <div class="plan-row cols4" role="row"><span class="feat" role="cell">CDN</span><span class="aws-cell" role="cell"><b>CloudFront</b><span>Flat-rate plan or pay as you go.</span></span><span class="oss-cell" role="cell"><b>Traffic Server, Vinyl Cache</b></span><span class="why" role="cell">Open source gives you the cache, not the points of presence.</span></div>
+      <div class="plan-row cols4" role="row"><span class="feat" role="cell">SSL/TLS and custom certificates</span><span class="aws-cell" role="cell"><b>AWS Certificate Manager</b><span>Renews its own certificates.</span></span><span class="oss-cell" role="cell"><b>Let's Encrypt, cert-manager</b></span><span class="why" role="cell">Certificates for CloudFront must be requested or imported in us-east-1. ACM issues RSA keys up to 2048 bits; import anything larger.</span></div>
+      <div class="plan-row cols4" role="row"><span class="feat" role="cell">WAF and rate limiting</span><span class="aws-cell" role="cell"><b>AWS WAF</b><span>$5 per web ACL and $1 per rule a month, $0.60 per million requests.</span></span><span class="oss-cell" role="cell"><b>Coraza + OWASP CRS</b></span><span class="why" role="cell">Custom rules are rewritten from Cloudflare's rule language. AWS WAF switches to per-resource and per-request pricing on 1 February 2027.</span></div>
+      <div class="plan-row cols4" role="row"><span class="feat" role="cell">Bot Management</span><span class="aws-cell" role="cell"><b>AWS WAF Bot Control</b><span>Common: $10 a month + $1 per million after 10M. Targeted: $10 a month + $10 per million after 1M.</span></span><span class="oss-cell" role="cell"><b>Anubis, CrowdSec</b></span><span class="why" role="cell">Start in count mode and compare its verdicts with what Cloudflare blocked before you switch to block.</span></div>
+      <div class="plan-row cols4" role="row"><span class="feat" role="cell">Turnstile</span><span class="aws-cell" role="cell"><b>AWS WAF CAPTCHA and Challenge</b><span>$0.40 per 1,000 CAPTCHA attempts, $0.40 per million challenges.</span></span><span class="oss-cell" role="cell"><b>Cap, ALTCHA</b></span><span class="why" role="cell">Swap the widget in your pages and the check on your server.</span></div>
+      <div class="plan-row cols4" role="row"><span class="feat" role="cell">DDoS protection</span><span class="aws-cell" role="cell"><b>Shield Standard / Advanced</b><span>Standard is free and automatic. Advanced: $3,000 a month, 1-year commitment.</span></span><span class="oss-cell" role="cell"><b>FastNetMon + your transit's scrubbing</b></span><span class="why" role="cell">Advanced adds DDoS cost protection, the 24/7 Shield Response Team, and AWS WAF for up to 50 billion requests a month.</span></div>
+      <div class="plan-row cols4" role="row"><span class="feat" role="cell">Load balancing</span><span class="aws-cell" role="cell"><b>Route 53 health checks</b><span>$0.50 a month per check on AWS endpoints, $0.75 elsewhere.</span></span><span class="oss-cell" role="cell"><b>HAProxy, Envoy</b></span><span class="why" role="cell">Weighted or failover records drop an unhealthy target from answers.</span></div>
+      <div class="plan-row cols4" role="row"><span class="feat" role="cell">Tunnel</span><span class="aws-cell" role="cell"><b>CloudFront VPC origins</b><span>ALB, NLB or EC2 in private subnets.</span></span><span class="oss-cell" role="cell"><b>frp, zrok</b></span><span class="why" role="cell">Only CloudFront can reach a VPC origin, so switch it on after Cloudflare carries no traffic. The VPC still needs an internet gateway; no gRPC, no Lambda@Edge origin triggers.</span></div>
+      <div class="plan-row cols4" role="row"><span class="feat" role="cell">Access (Zero Trust)</span><span class="aws-cell" role="cell"><b>AWS Verified Access</b><span>$0.27 per application-hour + $0.02 per GB (US East).</span></span><span class="oss-cell" role="cell"><b>Pomerium, Authelia, Keycloak</b></span><span class="why" role="cell">Rebuild each Access policy against your identity provider.</span></div>
+      <div class="plan-row cols4" role="row"><span class="feat" role="cell">Workers</span><span class="aws-cell" role="cell"><b>CloudFront Functions or Lambda@Edge</b><span>Functions: $0.10 per million. Lambda@Edge: $0.60 per million + duration.</span></span><span class="oss-cell" role="cell"><b>workerd</b></span><span class="why" role="cell">The biggest rewrite on this list. Or run workerd on AWS compute behind CloudFront and keep your code.</span></div>
+      <div class="plan-row cols4" role="row"><span class="feat" role="cell">Workers KV</span><span class="aws-cell" role="cell"><b>CloudFront KeyValueStore</b><span>Read from CloudFront Functions, written through its API.</span></span><span class="oss-cell" role="cell"><b>Valkey, NATS</b></span><span class="why" role="cell">Needs CloudFront Functions JavaScript runtime 2.0.</span></div>
+      <div class="plan-row cols4" role="row"><span class="feat" role="cell">Durable Objects</span><span class="aws-cell" role="cell"><b>No direct equivalent</b><span>Run workerd on ECS or EC2.</span></span><span class="oss-cell" role="cell"><b>workerd</b></span><span class="why" role="cell">workerd supports Durable Objects; its multi-node clustering is still experimental.</span></div>
+      <div class="plan-row cols4" role="row"><span class="feat" role="cell">R2</span><span class="aws-cell" role="cell"><b>Amazon S3</b><span>Fetches from S3 into CloudFront are free.</span></span><span class="oss-cell" role="cell"><b>Garage, SeaweedFS</b></span><span class="why" role="cell">Copy out over the S3 API while R2 egress is free. CloudFront's egress costs $0.085 per GB after the first TB (US).</span></div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="flow-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">The cutover</p>
+      <h2 id="flow-h">Move traffic one hostname at a time with weighted DNS</h2>
+      <p class="lede">Cloudflare's CNAME setup lets Route 53 own your zone while Cloudflare keeps proxying. Then two weighted records per hostname shift traffic between the two CDNs.</p>
+    </div>
+    <figure>
+      <div class="diagram">
+        <svg viewBox="0 0 1000 410" role="img" aria-label="Route 53 holds the zone. For www, two weighted CNAME records point to Cloudflare and to CloudFront, and their weights shift traffic from one to the other. The apex uses an alias record to CloudFront and moves in one step. Both CDNs fetch from the same origin.">
+          <defs>
+            <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+          </defs>
+          <g font-family="Overpass, system-ui, sans-serif" fill="currentColor">
+            <rect x="20" y="186" width="110" height="56" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <text x="75" y="219" font-size="13" text-anchor="middle" font-weight="700">Visitor</text>
+            <line x1="130" y1="214" x2="176" y2="214" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah2)"/>
+            <text x="153" y="206" font-size="11" text-anchor="middle" fill="#b8bcb5">asks</text>
+
+            <rect x="180" y="28" width="384" height="360" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <text x="196" y="54" font-size="13" font-weight="800">Route 53 hosted zone: example.com</text>
+
+            <rect x="196" y="70" width="352" height="64" rx="6" fill="#33373a" stroke="#d9433f" stroke-width="1.5"/>
+            <text x="208" y="94" font-size="11" font-family="Overpass Mono, monospace">www  CNAME  www.example.com.cdn.cloudflare.net</text>
+            <text x="208" y="118" font-size="12" fill="#b8bcb5">weight 255, then 128, then 0</text>
+
+            <rect x="196" y="148" width="352" height="64" rx="6" fill="#1f4e8c"/>
+            <text x="208" y="172" font-size="11" font-family="Overpass Mono, monospace">www  CNAME  d111abcdef8.cloudfront.net</text>
+            <text x="208" y="196" font-size="12">weight 1, then 128, then 255</text>
+
+            <rect x="196" y="226" width="352" height="64" rx="6" fill="#1f4e8c"/>
+            <text x="208" y="250" font-size="11" font-family="Overpass Mono, monospace">@ (apex)  A  alias to the distribution</text>
+            <text x="208" y="274" font-size="12">no CNAME allowed here: moves in one step</text>
+
+            <rect x="196" y="304" width="352" height="64" rx="6" fill="none" stroke="#f0b429" stroke-width="1.5" stroke-dasharray="5 4"/>
+            <text x="208" y="328" font-size="11" font-family="Overpass Mono, monospace">cloudflare-verify  TXT</text>
+            <text x="208" y="352" font-size="12" fill="#b8bcb5">keep while Cloudflare is on CNAME setup</text>
+
+            <rect x="640" y="70" width="180" height="64" rx="8" fill="none" stroke="#d9433f" stroke-width="2"/>
+            <text x="730" y="97" font-size="13" text-anchor="middle" font-weight="800">Cloudflare edge</text>
+            <text x="730" y="117" font-size="11" text-anchor="middle" fill="#b8bcb5">CNAME setup</text>
+
+            <rect x="640" y="190" width="180" height="64" rx="8" fill="#1f4e8c" stroke="currentColor" stroke-width="1.5"/>
+            <text x="730" y="217" font-size="13" text-anchor="middle" font-weight="800">CloudFront</text>
+            <text x="730" y="237" font-size="11" text-anchor="middle">ACM certificate, us-east-1</text>
+
+            <rect x="866" y="130" width="114" height="64" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <text x="923" y="157" font-size="13" text-anchor="middle" font-weight="800">Your origin</text>
+            <text x="923" y="177" font-size="11" text-anchor="middle" fill="#b8bcb5">same for both</text>
+
+            <line x1="548" y1="102" x2="636" y2="102" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah2)"/>
+            <text x="592" y="94" font-size="11" text-anchor="middle" fill="#b8bcb5">share falls</text>
+            <line x1="548" y1="180" x2="636" y2="214" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah2)"/>
+            <text x="596" y="180" font-size="11" text-anchor="middle" fill="#b8bcb5">share rises</text>
+            <line x1="548" y1="258" x2="636" y2="232" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah2)"/>
+            <text x="592" y="266" font-size="11" text-anchor="middle" fill="#b8bcb5">alias</text>
+            <line x1="820" y1="102" x2="862" y2="150" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah2)"/>
+            <line x1="820" y1="222" x2="862" y2="178" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah2)"/>
+            <text x="923" y="214" font-size="11" text-anchor="middle" fill="#b8bcb5">reachable by both</text>
+            <text x="923" y="228" font-size="11" text-anchor="middle" fill="#b8bcb5">until the end</text>
+          </g>
+        </svg>
+      </div>
+      <figcaption>Route 53 answers each lookup for www with one of the two CNAMEs, in proportion to their weights. Both CDNs fetch from the same origin, so you can move, pause or roll back by editing two numbers.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section aria-labelledby="traps-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Toll booths</p>
+      <h2 id="traps-h">Six things that slow a corporate exit</h2>
+      <p class="lede">Each one comes from Cloudflare's or AWS's own documentation.</p>
+    </div>
+    <div class="traps">
+      <div class="trap"><div class="diamond"><span>1</span></div><h3>The apex can't be weighted</h3><p>Route 53 can't hold a CNAME at the zone apex, and alias records only point to AWS resources. So the apex can't point at Cloudflare's CNAME target. It moves to CloudFront in one step.</p><span class="src">Route 53 docs, alias vs CNAME</span></div>
+      <div class="trap"><div class="diamond"><span>2</span></div><h3>Certificates live in us-east-1</h3><p>ACM certificates for CloudFront must be requested or imported in US East (N. Virginia). Each alternate domain name must appear in the certificate's SAN field.</p><span class="src">CloudFront docs, certificate requirements</span></div>
+      <div class="trap"><div class="diamond"><span>3</span></div><h3>Workers don't port one to one</h3><p>CloudFront Functions run ECMAScript 5.1-compliant JavaScript in 10 KB of code with no request body. Lambda@Edge tops out at 10,000 requests per second per Region. Durable Objects have no AWS equivalent; workerd runs them.</p><span class="src">CloudFront docs · workerd README</span></div>
+      <div class="trap"><div class="diamond"><span>4</span></div><h3>A private origin ends the overlap</h3><p>CloudFront VPC origins put your origin in a private subnet that only CloudFront reaches. While Cloudflare still carries traffic, the origin has to stay reachable by both. Lock it down last.</p><span class="src">CloudFront docs, VPC origins</span></div>
+      <div class="trap"><div class="diamond"><span>5</span></div><h3>WAF rules get rewritten, and repriced</h3><p>Rules move from Cloudflare's rule language to AWS WAF. From 1 February 2027 AWS WAF bills per protected resource-hour and per request tier, so budget on the new model.</p><span class="src">AWS WAF pricing</span></div>
+      <div class="trap"><div class="diamond"><span>6</span></div><h3>Keep the verify record, mind DNSSEC</h3><p>The cloudflare-verify TXT record must stay while the zone is on CNAME setup. If DNSSEC is on, remove the DS record and wait out its TTL before the nameservers change.</p><span class="src">Cloudflare docs, partial setup and DNSSEC</span></div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="route-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Route</p>
+      <h2 id="route-h">Eight steps, in this order</h2>
+      <p class="lede">Nothing moves traffic until step 6, and every step before it can be undone.</p>
+    </div>
+    <ol class="route">
+      <li><div class="mile">1</div><div><h3>Read the contract</h3><p>Your Cloudflare order form, not a public page, sets the notice period and the end date. Put the exit date in the calendar before anything else.</p></div></li>
+      <li><div class="mile">2</div><div><h3>Inventory</h3><p>Export the zone. List every Worker and binding, WAF custom rule, rate limit, page and transform rule, Access policy, Tunnel, certificate and log destination.</p><div class="tools"><span>zone file export</span><span>wrangler</span></div></div></li>
+      <li><div class="mile aws">3</div><div><h3>Hand DNS to Route 53, keep the proxy</h3><p>Convert the zone to CNAME setup (Business and Enterprise only). Import the zone into Route 53 without cf- tags, point each proxied hostname at its cdn.cloudflare.net name, keep the verify record, then change nameservers. Traffic still flows through Cloudflare.</p><div class="tools"><span>Route 53</span></div></div></li>
+      <li><div class="mile aws">4</div><div><h3>Build the AWS side in count mode</h3><p>Create CloudFront distributions with ACM certificates from us-east-1, pointed at the same origin Cloudflare uses. Translate the WAF rules and set them to count. Add Bot Control if you used Bot Management.</p><div class="tools"><span>CloudFront</span><span>ACM</span><span>AWS WAF</span></div></div></li>
+      <li><div class="mile aws">5</div><div><h3>Port the edge code</h3><p>Header and redirect logic goes to CloudFront Functions. Code that needs the body, libraries or several network calls goes to Lambda@Edge. Workers you can't rewrite yet, and Durable Objects, run on workerd behind CloudFront.</p><div class="tools"><span>CloudFront Functions</span><span>Lambda@Edge</span><span>workerd</span></div></div></li>
+      <li><div class="mile aws">6</div><div><h3>Shift the weights, hostname by hostname</h3><p>Add a second weighted CNAME pointing at the distribution. Start at 1 in 256 and raise it while you watch error rates and WAF logs. Move the apex last, in one step, with an alias record.</p><div class="tools"><span>Route 53 weighted records</span></div></div></li>
+      <li><div class="mile aws">7</div><div><h3>Block, then decide on Shield Advanced</h3><p>Switch AWS WAF from count to block. Shield Standard is free. Advanced costs $3,000 a month with a 1-year commitment and adds cost protection and the response team.</p><div class="tools"><span>AWS WAF</span><span>Shield</span></div></div></li>
+      <li><div class="mile">8</div><div><h3>One CDN, or two</h3><p>To leave, set Cloudflare's weight to 0, move the origin behind a CloudFront VPC origin, then end the contract. Or stop at a split and keep two CDNs, paying for both; the origin then stays reachable by both.</p><div class="tools"><span>VPC origins</span></div></div></li>
+    </ol>
+  </div>
+</section>
+
+<section aria-labelledby="trade-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Read before you sign</p>
+      <h2 id="trade-h">Same toll booth, new owner?</h2>
+      <p class="lede">Moving everything to AWS swaps one large provider for another. Weigh that openly with whoever signs off.</p>
+    </div>
+    <div class="two-col">
+      <div class="closed">
+        <h3>What you trade</h3>
+        <ul>
+          <li><b>A lower SLA number.</b> CloudFront pay-as-you-go promises 99.9% monthly uptime; Cloudflare Business and up promise 100%. Both pay out in service credits, not uptime.</li>
+          <li><b>A different concentration.</b> AWS's us-east-1 outage in October 2025 lasted 14 hours 32 minutes. AWS's summary doesn't list CloudFront as affected, but CloudFront's certificates live in that Region.</li>
+          <li><b>Egress.</b> R2 charges nothing to serve data out; CloudFront charges $0.085 per GB after the first TB each month (US).</li>
+          <li><b>Narrower edge code.</b> CloudFront Functions are far smaller than Workers, and Durable Objects have no AWS equivalent.</li>
+        </ul>
+      </div>
+      <div class="keep">
+        <h3>Keep two lanes open</h3>
+        <ul>
+          <li><b>The cutover is already a two-CDN setup.</b> The weighted records you build to move traffic can stay. Stop at a split instead of 0 and 255, and allow only the two CDNs' published address ranges at the origin.</li>
+          <li><b>Health checks take a bad lane out.</b> Attach a Route 53 health check to each record and an unhealthy CDN stops getting answers, while the healthy one keeps serving.</li>
+          <li><b>The open-source exit stays open.</b> Every feature above has a self-run replacement. The <a href="../">small-site guide</a> has the full catalogue of 17 exits with licenses.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="src-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Sources</p>
+      <h2 id="src-h">Where every fact came from</h2>
+      <p class="note">All read on 2026-12-04. Prices are US list prices from each vendor's own pages. This guide uses primary documents only; it includes no customer interviews or benchmarks. The full notes are in the <a href="https://github.com/angpetrov/cloudflare-exit-map#readme">repository README</a>.</p>
+    </div>
+    <ol class="sources">
+      <li><a href="https://w3techs.com/technologies/details/cn-cloudflare">W3Techs, usage statistics of Cloudflare</a></li>
+      <li><a href="https://www.cloudflare.com/plans/network-cdn/">Cloudflare plans, network and CDN</a></li>
+      <li><a href="https://www.cloudflare.com/plans/enterprise/">Cloudflare Enterprise plan</a></li>
+      <li><a href="https://developers.cloudflare.com/dns/zone-setups/partial-setup/setup/">Cloudflare partial (CNAME) setup</a></li>
+      <li><a href="https://developers.cloudflare.com/dns/dnssec/">Cloudflare DNSSEC</a></li>
+      <li><a href="https://github.com/cloudflare/workerd">workerd README</a></li>
+      <li><a href="https://aws.amazon.com/cloudfront/pricing/">CloudFront flat-rate pricing</a></li>
+      <li><a href="https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/">CloudFront pay-as-you-go pricing</a></li>
+      <li><a href="https://aws.amazon.com/cloudfront/sla/">CloudFront SLA</a></li>
+      <li><a href="https://aws.amazon.com/route53/pricing/">Route 53 pricing</a></li>
+      <li><a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-weighted.html">Route 53 weighted routing</a></li>
+      <li><a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html">Route 53 alias and CNAME records</a></li>
+      <li><a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cnames-and-https-requirements.html">CloudFront certificate requirements</a></li>
+      <li><a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html">CloudFront Functions and Lambda@Edge</a></li>
+      <li><a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/kvs-with-functions.html">CloudFront KeyValueStore</a></li>
+      <li><a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html">CloudFront VPC origins</a></li>
+      <li><a href="https://aws.amazon.com/waf/pricing/">AWS WAF pricing</a></li>
+      <li><a href="https://aws.amazon.com/shield/pricing/">AWS Shield pricing</a></li>
+      <li><a href="https://aws.amazon.com/verified-access/pricing/">AWS Verified Access pricing</a></li>
+      <li><a href="https://aws.amazon.com/message/101925/">AWS post-event summary, us-east-1, October 2025</a></li>
+    </ol>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">Cloudflare is a trademark of Cloudflare, Inc. Amazon CloudFront, Route 53 and AWS are trademarks of Amazon.com, Inc. or its affiliates. This guide is independent and is not affiliated with or endorsed by either company.</div>
+</footer>
+</body>
+</html>
